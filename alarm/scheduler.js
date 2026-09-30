@@ -76,7 +76,6 @@ export function cancelNative(alarm) {
     }
     logEvent('CANCEL_NATIVE', { id: alarm.id, prevFinal: alarm.nativeIds?.final })
     alarm.nativeIds = { final: 0, check: 0 }
-    upsertAlarm(alarm)
   } catch (e) {}
 }
 
@@ -235,9 +234,18 @@ export function reconcileTimers() {
         if (!hasFinal) {
           if (!alarm.days) {
             // One-shot ("Once") alarm:
-            // If the alarm has a targetTime that has already passed, the alarm
-            // was already triggered and consumed by Zepp OS. Disarm it permanently!
-            if (alarm.targetTime && alarm.targetTime <= nowSec) {
+            // Check if it already expired:
+            // 1. If alarm.targetTime is set, check if targetTime <= nowSec.
+            // 2. If alarm.targetTime is missing/0 (legacy alarm), check if today's hour:minute has already passed.
+            const now = new Date(nowSec * 1000)
+            const alarmClockMin = alarm.hour * 60 + alarm.minute
+            const nowClockMin = now.getHours() * 60 + now.getMinutes()
+
+            const isExpired = alarm.targetTime
+              ? alarm.targetTime <= nowSec
+              : alarmClockMin < nowClockMin
+
+            if (isExpired) {
               alarm.enabled = false
               alarm.targetTime = 0
               alarm.nativeIds = { final: 0, check: 0 }

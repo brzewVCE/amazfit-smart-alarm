@@ -910,4 +910,52 @@ console.log('\n14. Bugfix Verification: Smart Wake Disarm, Reconcile Guard & No 
   ok(rearmedRep.targetTime > Math.floor(Date.now() / 1000) + 12 * 3600, 'rearmed repeating alarm scheduled for tomorrow (> 12h away), not today')
 }
 
+console.log('\n15. Bugfix Verification: Legacy Once Alarm Expiry & UI Save/Delete Flow')
+{
+  const { createDraftAlarm } = await import('../alarm/model.js')
+  const { upsertAlarm, getAlarmById } = await import('../alarm/repository.js')
+  const { reconcileTimers } = await import('../alarm/scheduler.js')
+  const { getLogs } = await import('../alarm/diagnostics.js')
+
+  // 15a. Legacy Once alarm from earlier today (targetTime = 0) must be EXPIRED, not rescheduled
+  const legacyPastAlarm = createDraftAlarm()
+  legacyPastAlarm.id = 888
+  legacyPastAlarm.hour = 7
+  legacyPastAlarm.minute = 15
+  legacyPastAlarm.days = 0
+  legacyPastAlarm.enabled = true
+  legacyPastAlarm.targetTime = 0
+  legacyPastAlarm.nativeIds = { final: 0, check: 0 }
+  upsertAlarm(legacyPastAlarm)
+
+  alarmMock.__mock.reset()
+  reconcileTimers()
+
+  const checkedLegacy = getAlarmById(888)
+  ok(checkedLegacy.enabled === false, 'legacy Once alarm without targetTime from earlier today is expired (enabled = false)')
+  ok(checkedLegacy.nativeIds.final === 0, 'no native timers armed for expired legacy Once alarm')
+  ok(!Array.from(alarmMock.__mock.active.values()).some((opts) => opts.param && opts.param.includes('"id":888')), 'no active timer in OS for legacy alarm 888')
+  ok(getLogs().some((l) => l.tag === 'EXPIRE_ONCE' && l.d.includes('888')), 'EXPIRE_ONCE logged for legacy Once alarm')
+
+  // 15b. Edit page Save button and logging
+  editPage.onInit('id=0')
+  editPage.build()
+  ok(byText('Save') !== undefined, 'prominent Save button rendered on edit page')
+  byText('Save')._opts.click_func()
+  ok(getLogs().some((l) => l.tag === 'ALARM_SAVE'), 'ALARM_SAVE logged on saving alarm')
+
+  // 15c. Edit page Delete button and logging
+  const alarms = (await import('../alarm/repository.js')).getAlarms()
+  const savedAlarm = alarms[alarms.length - 1]
+  editPage.onInit(`id=${savedAlarm.id}`)
+  editPage.build()
+  const delBtn = byText('Delete Alarm')
+  ok(delBtn !== undefined, 'Delete Alarm button rendered for existing alarm')
+  delBtn._opts.click_func()
+  ok(getLogs().some((l) => l.tag === 'ALARM_DELETE' && l.d.includes(String(savedAlarm.id))), 'ALARM_DELETE logged on delete')
+  ok(getAlarmById(savedAlarm.id) === null, 'alarm successfully removed from storage')
+}
+
 console.log(`\nALL ${passCount} CHECKS PASSED`)
+process.exit(0)
+

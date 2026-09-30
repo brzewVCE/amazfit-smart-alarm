@@ -10,6 +10,10 @@ import {
   getSystemDiagnosticInfo,
   formatLogsForQr,
   reconcileTimers,
+  getAlarms,
+  saveAlarms,
+  cancelNative,
+  logEvent,
   APP_VERSION,
   APP_BUILD_CODE,
   APP_BUILD_DATE,
@@ -219,6 +223,33 @@ Page({
         color: COLOR.primary,
         click_func: () => {
           reconcileTimers()
+          this.render()
+        },
+      })
+    )
+
+    y += 52
+
+    // Actions Row 2b: Clear All Alarms (safeguard for stuck ghost alarms)
+    this.track(
+      createWidget(widget.BUTTON, {
+        x: px(16),
+        y: px(y),
+        w: px(358),
+        h: px(44),
+        radius: px(22),
+        normal_color: COLOR.surface,
+        press_color: COLOR.danger,
+        text: '🗑 Clear All Alarms',
+        text_size: px(18),
+        color: COLOR.danger,
+        click_func: () => {
+          const all = getAlarms()
+          for (const a of all) {
+            cancelNative(a)
+          }
+          saveAlarms([])
+          logEvent('ALARMS_RESET', { count: all.length })
           this.render()
         },
       })

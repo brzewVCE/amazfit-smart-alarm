@@ -10,6 +10,7 @@ import {
   upsertAlarm,
   scheduleAlarm,
   cancelNative,
+  logEvent,
   WEEKDAYS,
   SMART_WINDOWS,
   SNOOZE_OPTIONS,
@@ -18,13 +19,22 @@ import {
 import { COLOR, formatTime, WidgetTracker, getCenteredBounds, isRoundScreen, DESIGN_WIDTH } from '../ui'
 import { getCaptcha, getAvailableCaptchas } from '../captcha'
 
-function parseParams(paramsStr) {
-  const out = {}
-  ;(paramsStr || '').split('&').forEach((pair) => {
-    const [k, v] = pair.split('=')
-    if (k) out[k] = v
-  })
-  return out
+function parseParams(params) {
+  if (!params) return {}
+  if (typeof params === 'object') return params
+  if (typeof params === 'string') {
+    try {
+      const obj = JSON.parse(params)
+      if (typeof obj === 'object' && obj !== null) return obj
+    } catch (e) {}
+    const out = {}
+    params.split('&').forEach((pair) => {
+      const [k, v] = pair.split('=')
+      if (k) out[k] = v
+    })
+    return out
+  }
+  return {}
 }
 
 Page({
@@ -460,11 +470,18 @@ Page({
       cancelNative(alarm)
       upsertAlarm(alarm)
     }
+    logEvent('ALARM_SAVE', {
+      id: alarm.id,
+      time: `${alarm.hour}:${alarm.minute}`,
+      enabled: alarm.enabled,
+      isNew: this.state.isNew,
+    })
     back()
   },
 
   deleteAndExit() {
     const alarm = this.state.alarm
+    logEvent('ALARM_DELETE', { id: alarm.id })
     cancelNative(alarm)
     removeAlarm(alarm.id)
     back()
@@ -855,7 +872,25 @@ Page({
         },
       })
     )
-    y += 88 + 18
+    y += 88 + 14
+
+    // Primary Save button - visible immediately on-screen without requiring scrolling
+    const saveTopBounds = getCenteredBounds(y, 58, 396)
+    this.track(
+      createWidget(widget.BUTTON, {
+        x: px(saveTopBounds.x),
+        y: px(y),
+        w: px(saveTopBounds.w),
+        h: px(58),
+        radius: px(20),
+        normal_color: COLOR.primary,
+        press_color: COLOR.primaryDim,
+        text: 'Save',
+        text_size: px(28),
+        click_func: () => this.saveAndExit(),
+      })
+    )
+    y += 58 + 18
 
     y += this.renderSwitchRow(y, 'Alarm enabled', alarm.enabled, (checked) =>
       this.setEnabled(checked)
