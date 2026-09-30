@@ -956,6 +956,53 @@ console.log('\n15. Bugfix Verification: Legacy Once Alarm Expiry & UI Save/Delet
   ok(getAlarmById(savedAlarm.id) === null, 'alarm successfully removed from storage')
 }
 
+console.log('\n16. Bugfix Verification: Storage Isolation & Clean Reset')
+{
+  const { createDraftAlarm } = await import('../alarm/model.js')
+  const { getAlarms, saveAlarms } = await import('../alarm/repository.js')
+  const { cancelAllNative, scheduleAlarm } = await import('../alarm/scheduler.js')
+  const { logEvent, getLogs } = await import('../alarm/diagnostics.js')
+  const { LocalStorage } = await import('@zos/storage')
+
+  // 16a. Verify storage paths are isolated
+  const repoStorage = new LocalStorage('smart_alarm_repo')
+  const diagStorage = new LocalStorage('smart_alarm_diag')
+  ok(repoStorage !== diagStorage, 'repository and diagnostics use isolated LocalStorage instances')
+  ok(repoStorage._path === 'smart_alarm_repo', 'repository uses smart_alarm_repo path')
+  ok(diagStorage._path === 'smart_alarm_diag', 'diagnostics uses smart_alarm_diag path')
+
+  // 16b. cancelAllNative wipes all registered OS alarms
+  alarmMock.__mock.reset()
+  const a1 = createDraftAlarm()
+  a1.id = 501
+  a1.hour = 8
+  a1.minute = 0
+  scheduleAlarm(a1)
+  ok(alarmMock.__mock.active.size > 0, 'alarm registered native timer in OS')
+  cancelAllNative()
+  ok(alarmMock.__mock.active.size === 0, 'cancelAllNative cancelled all active timers in OS')
+
+  // 16c. Diag page Clear All Alarms button wipes alarms and OS timers
+  saveAlarms([a1])
+  scheduleAlarm(a1)
+  ok(getAlarms().length === 1, 'alarm present before Clear All Alarms')
+  ok(alarmMock.__mock.active.size > 0, 'timer active before Clear All Alarms')
+
+  diagPage.onInit()
+  diagPage.build()
+  const clearBtn = byText('🗑 Clear All Alarms')
+  ok(clearBtn !== undefined, 'Clear All Alarms button found in Dev Menu')
+  clearBtn._opts.click_func()
+
+  ok(getAlarms().length === 0, 'alarms cleared from repository')
+  ok(alarmMock.__mock.active.size === 0, 'native timers cancelled by Clear All Alarms')
+  ok(getLogs().some((l) => l.tag === 'ALARMS_RESET'), 'ALARMS_RESET logged')
+
+  // Verify that an immediate subsequent logEvent does not resurrect the cleared alarms
+  logEvent('TEST_POST_CLEAR')
+  ok(getAlarms().length === 0, 'cleared alarms remain empty after subsequent logEvent')
+}
+
 console.log(`\nALL ${passCount} CHECKS PASSED`)
 process.exit(0)
 

@@ -28,6 +28,7 @@ export {
   computeNextTimestamp,
   cancelNative,
   cancelIfSet,
+  cancelAllNative,
   scheduleAlarm,
   scheduleNextCheck,
   rearmAfterRing,

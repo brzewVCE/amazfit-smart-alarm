@@ -2,7 +2,7 @@ import { LocalStorage } from '@zos/storage'
 import { STORAGE_KEY_ALARMS, STORAGE_KEY_NEXT_ID } from './constants'
 import { normalizeAlarm } from './model'
 
-const storage = new LocalStorage()
+const storage = new LocalStorage('smart_alarm_repo')
 
 /**
  * Retrieves all stored alarms, normalizing any legacy records.

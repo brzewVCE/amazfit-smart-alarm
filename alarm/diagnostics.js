@@ -5,7 +5,7 @@ import { getSystemMode } from '@zos/settings'
 const STORAGE_KEY_DIAG_LOGS = 'smart_alarm_diag_logs'
 const MAX_LOG_ENTRIES = 30
 
-const storage = new LocalStorage()
+const storage = new LocalStorage('smart_alarm_diag')
 
 /**
  * Appends a timestamped log entry to persistent local storage.

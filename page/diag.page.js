@@ -13,6 +13,7 @@ import {
   getAlarms,
   saveAlarms,
   cancelNative,
+  cancelAllNative,
   logEvent,
   APP_VERSION,
   APP_BUILD_CODE,
@@ -248,6 +249,7 @@ Page({
           for (const a of all) {
             cancelNative(a)
           }
+          cancelAllNative()
           saveAlarms([])
           logEvent('ALARMS_RESET', { count: all.length })
           this.render()

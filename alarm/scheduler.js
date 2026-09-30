@@ -80,6 +80,20 @@ export function cancelNative(alarm) {
 }
 
 /**
+ * Cancels all native OS alarms registered for this mini-program.
+ */
+export function cancelAllNative() {
+  try {
+    if (typeof getAllAlarms === 'function') {
+      const raw = getAllAlarms() || []
+      for (const item of raw) {
+        cancelIfSet(item)
+      }
+    }
+  } catch (e) {}
+}
+
+/**
  * Arms (or re-arms) the native OS timers for an alarm: the exact-time "final"
  * alarm, and, if smart-wake is enabled, an earlier "check" alarm that polls
  * heart rate at the start of the wake window.
