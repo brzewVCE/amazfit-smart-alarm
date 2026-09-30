@@ -804,4 +804,110 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   ok(verBadge !== undefined, 'index.page.js displays clickable version footer badge')
 }
 
+console.log('\n14. Bugfix Verification: Smart Wake Disarm, Reconcile Guard & No Double-Ring')
+{
+  resetAllMocks()
+  freshRingPageState()
+
+  const { getAlarms, upsertAlarm, getAlarmById } = await import('../alarm/repository.js')
+  const { scheduleAlarm, reconcileTimers, rearmAfterRing, cancelIfSet } = await import('../alarm/scheduler.js')
+  const { createDraftAlarm } = await import('../alarm/model.js')
+  const { getLogs } = await import('../alarm/diagnostics.js')
+
+  // 14a. cancelIfSet handles both object { id } and primitive id
+  const id1 = alarmMock.set({ time: 1000 })
+  const id2 = alarmMock.set({ time: 2000 })
+  ok(alarmMock.__mock.active.has(id1) && alarmMock.__mock.active.has(id2), 'timers registered for cancel test')
+  cancelIfSet(id1)
+  ok(!alarmMock.__mock.active.has(id1), 'cancelIfSet handles primitive number id')
+  cancelIfSet({ id: id2 })
+  ok(!alarmMock.__mock.active.has(id2), 'cancelIfSet handles object { id }')
+
+  // 14b. Smart Wake early wake immediately disarms the native final timer in Zepp OS
+  resetAllMocks()
+  freshRingPageState()
+
+  const now = new Date()
+  const swAlarm = createDraftAlarm()
+  swAlarm.id = 42
+  swAlarm.hour = (now.getHours() + 1) % 24
+  swAlarm.minute = 30
+  swAlarm.days = 0 // Once
+  swAlarm.smart = true
+  swAlarm.smartWindow = 10
+  swAlarm.captcha = { type: 'zombie', steps: 5, timeoutSec: 180 }
+  upsertAlarm(swAlarm)
+  scheduleAlarm(swAlarm)
+
+  const finalNativeId = swAlarm.nativeIds.final
+  const checkNativeId = swAlarm.nativeIds.check
+  ok(finalNativeId > 0 && checkNativeId > 0, 'both final and check timers armed')
+  ok(alarmMock.__mock.active.has(finalNativeId), 'final timer active in Zepp OS')
+
+  // Smart wake check fires with HR rise
+  sensorMock.__mock.heartRate = { last: 85, resting: 60 }
+  appDef.onCreate(JSON.stringify({ id: swAlarm.id, mode: 'smart-check', checksRemaining: 2, finalTime: swAlarm.targetTime }))
+  ringPage.onInit()
+
+  ok(ringPage.state.ringing === true, 'smart wake check triggers ringing')
+  ok(!alarmMock.__mock.active.has(finalNativeId), 'smart wake trigger immediately cancelled the native final timer')
+  const persistedSwAlarm = getAlarmById(swAlarm.id)
+  ok(persistedSwAlarm.nativeIds.final === 0, 'final timer id zeroed in storage on smart wake trigger')
+
+  // User completes Zombie Walk challenge
+  ringPage.build()
+  ringPage.onDismiss() // enters Zombie Walk
+  ok(ringPage.state.activeStrategy !== null, 'zombie walk started')
+
+  // Simulate completing steps
+  ringPage.state.activeStrategy._currentValue = 5
+  ringPage.state.activeStrategy.cleanup(true)
+  ringPage.onCaptchaSuccess()
+
+  const afterRingAlarm = getAlarmById(swAlarm.id)
+  ok(afterRingAlarm.enabled === false, 'Once alarm is disabled (enabled = false) after smart wake ringing completed')
+  ok(afterRingAlarm.nativeIds.final === 0 && afterRingAlarm.nativeIds.check === 0, 'nativeIds cleared after ringing')
+
+  // 14c. Reconcile guard prevents re-scheduling expired Once alarms
+  // Simulate app launch at later time with empty params (like user at 07:17)
+  const expiredOnceAlarm = createDraftAlarm()
+  expiredOnceAlarm.id = 99
+  expiredOnceAlarm.hour = 7
+  expiredOnceAlarm.minute = 0
+  expiredOnceAlarm.days = 0
+  expiredOnceAlarm.enabled = true
+  expiredOnceAlarm.targetTime = Math.floor(Date.now() / 1000) - 3600 // 1 hour ago
+  expiredOnceAlarm.nativeIds = { final: 123, check: 0 }
+  upsertAlarm(expiredOnceAlarm)
+
+  // Timer 123 is missing from OS (already fired/consumed)
+  alarmMock.__mock.reset()
+  reconcileTimers()
+
+  const checkedExpired = getAlarmById(99)
+  ok(checkedExpired.enabled === false, 'reconcileTimers disables expired Once alarm instead of re-scheduling for tomorrow')
+  ok(alarmMock.__mock.active.size === 0, 'no native timers scheduled for expired Once alarm')
+  ok(getLogs().some((l) => l.tag === 'EXPIRE_ONCE' && l.d.includes('99')), 'EXPIRE_ONCE event logged in diagnostics')
+
+  // 14d. Repeating alarm with Smart Wake re-arms for NEXT cycle day, not today
+  const repAlarm = createDraftAlarm()
+  repAlarm.id = 101
+  repAlarm.hour = now.getHours()
+  repAlarm.minute = (now.getMinutes() + 10) % 60 // 10 minutes from now today
+  repAlarm.days = 0b01111111 // Every day
+  repAlarm.smart = true
+  repAlarm.smartWindow = 10
+  upsertAlarm(repAlarm)
+  scheduleAlarm(repAlarm)
+
+  const repFinalId = repAlarm.nativeIds.final
+  ok(alarmMock.__mock.active.has(repFinalId), 'repeating final timer armed')
+
+  // Re-arm after Smart Wake
+  rearmAfterRing(repAlarm, 'smart-check')
+  const rearmedRep = getAlarmById(101)
+  ok(rearmedRep.enabled === true, 'repeating alarm stays enabled')
+  ok(rearmedRep.targetTime > Math.floor(Date.now() / 1000) + 12 * 3600, 'rearmed repeating alarm scheduled for tomorrow (> 12h away), not today')
+}
+
 console.log(`\nALL ${passCount} CHECKS PASSED`)

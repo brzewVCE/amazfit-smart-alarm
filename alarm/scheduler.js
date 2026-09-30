@@ -48,11 +48,18 @@ export function computeNextTimestamp(hour, minute, days, from = new Date()) {
   return Math.floor(base.getTime() / 1000)
 }
 
-function cancelIfSet(id) {
-  if (id) {
+export function cancelIfSet(id) {
+  if (!id) return
+  const rawId = typeof id === 'object' && id !== null ? id.id : id
+  if (!rawId) return
+  try {
     try {
-      cancel(id)
-    } catch (e) {}
+      cancel({ id: rawId })
+    } catch (e1) {
+      cancel(rawId)
+    }
+  } catch (e) {
+    logEvent('CANCEL_ERR', { id: rawId, err: String(e && e.message ? e.message : e) })
   }
 }
 
@@ -63,10 +70,13 @@ function cancelIfSet(id) {
 export function cancelNative(alarm) {
   if (!alarm) return
   try {
-    cancelIfSet(alarm.nativeIds && alarm.nativeIds.final)
-    cancelIfSet(alarm.nativeIds && alarm.nativeIds.check)
+    if (alarm.nativeIds) {
+      cancelIfSet(alarm.nativeIds.final)
+      cancelIfSet(alarm.nativeIds.check)
+    }
     logEvent('CANCEL_NATIVE', { id: alarm.id, prevFinal: alarm.nativeIds?.final })
     alarm.nativeIds = { final: 0, check: 0 }
+    upsertAlarm(alarm)
   } catch (e) {}
 }
 
@@ -76,12 +86,14 @@ export function cancelNative(alarm) {
  * heart rate at the start of the wake window.
  *
  * @param {import('./model').Alarm} alarm
+ * @param {Date} [from=new Date()]
  * @returns {import('./model').Alarm}
  */
-export function scheduleAlarm(alarm) {
+export function scheduleAlarm(alarm, from = new Date()) {
   cancelNative(alarm)
 
-  const targetTime = computeNextTimestamp(alarm.hour, alarm.minute, alarm.days)
+  const targetTime = computeNextTimestamp(alarm.hour, alarm.minute, alarm.days, from)
+  alarm.targetTime = targetTime
 
   alarm.nativeIds.final = set({
     url: RING_URL,
@@ -145,22 +157,35 @@ export function scheduleNextCheck(alarm, checksRemaining, finalTime) {
 }
 
 /**
- * Called once the ring screen has been dismissed.
+ * Called once the ring screen has been dismissed or challenge completed.
  * Re-arms repeating alarms or disables one-shot alarms.
  * @param {import('./model').Alarm} alarm
+ * @param {string} [wakeMode='final'] - 'final' | 'smart-check' | 'captcha-fail'
  */
-export function rearmAfterRing(alarm) {
+export function rearmAfterRing(alarm, wakeMode = 'final') {
   if (!alarm) return
   try {
     cancelNative(alarm)
 
     if (alarm.days) {
-      scheduleAlarm(alarm)
+      const fromDate = new Date()
+      if (wakeMode === 'smart-check') {
+        // Today's wake-up already completed early via Smart Wake.
+        // Advance schedule calculation so it does NOT re-schedule for today's target time!
+        fromDate.setHours(alarm.hour, alarm.minute, 1, 0)
+      }
+      scheduleAlarm(alarm, fromDate)
+      logEvent('REARM_REPEAT', { id: alarm.id, days: alarm.days })
     } else {
       alarm.enabled = false
+      alarm.targetTime = 0
+      alarm.nativeIds = { final: 0, check: 0 }
       upsertAlarm(alarm)
+      logEvent('DISARM_ONCE', { id: alarm.id })
     }
-  } catch (e) {}
+  } catch (e) {
+    logEvent('REARM_ERR', { id: alarm.id, err: String(e && e.message ? e.message : e) })
+  }
 }
 
 /**
@@ -183,7 +208,7 @@ export function snooze(alarm, minutes) {
 /**
  * Verifies that all enabled alarms have active native timers registered in Zepp OS.
  * If any enabled alarm lost its timer (e.g. after mini-program update or watch reboot),
- * automatically re-arms it.
+ * automatically re-arms it. Expired one-shot alarms are permanently disabled instead.
  * @returns {number} count of alarms re-armed
  */
 export function reconcileTimers() {
@@ -193,9 +218,12 @@ export function reconcileTimers() {
     let activeOsIds = []
     try {
       if (typeof getAllAlarms === 'function') {
-        activeOsIds = getAllAlarms() || []
+        const raw = getAllAlarms() || []
+        activeOsIds = raw.map((item) => (typeof item === 'object' && item !== null ? item.id : item))
       }
     } catch (e) {}
+
+    const nowSec = Math.floor(Date.now() / 1000)
 
     for (const alarm of alarms) {
       if (alarm.enabled) {
@@ -205,6 +233,23 @@ export function reconcileTimers() {
           activeOsIds.includes(alarm.nativeIds.final)
 
         if (!hasFinal) {
+          if (!alarm.days) {
+            // One-shot ("Once") alarm:
+            // If the alarm has a targetTime that has already passed, the alarm
+            // was already triggered and consumed by Zepp OS. Disarm it permanently!
+            if (alarm.targetTime && alarm.targetTime <= nowSec) {
+              alarm.enabled = false
+              alarm.targetTime = 0
+              alarm.nativeIds = { final: 0, check: 0 }
+              upsertAlarm(alarm)
+              logEvent('EXPIRE_ONCE', {
+                id: alarm.id,
+                time: `${alarm.hour}:${alarm.minute}`,
+              })
+              continue
+            }
+          }
+
           scheduleAlarm(alarm)
           rearmedCount++
           logEvent('AUTO_RESCHEDULE', {

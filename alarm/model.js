@@ -43,6 +43,9 @@ export function normalizeAlarm(alarm) {
   if (!alarm.snoozeMinutes) {
     alarm.snoozeMinutes = DEFAULT_SNOOZE_MINUTES
   }
+  if (typeof alarm.targetTime === 'undefined') {
+    alarm.targetTime = 0
+  }
   return alarm
 }
 
@@ -64,5 +67,6 @@ export function createDraftAlarm() {
     snoozeMinutes: DEFAULT_SNOOZE_MINUTES,
     captcha: { ...DEFAULT_CAPTCHA_CONFIG },
     nativeIds: { final: 0, check: 0 },
+    targetTime: 0,
   }
 }

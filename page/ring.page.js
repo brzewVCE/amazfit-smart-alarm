@@ -16,6 +16,8 @@ import {
   scheduleNextCheck,
   rearmAfterRing,
   snooze,
+  cancelIfSet,
+  upsertAlarm,
   checkForWakeSignal,
   SNOOZE_MINUTES,
   DEFAULT_SNOOZE_MINUTES,
@@ -92,9 +94,12 @@ Page({
     }
     if (!wake) {
       try {
-        const globalData = getApp()._options.globalData
-        wake = globalData.wakeParams
-        globalData.wakeParams = null // consume so subsequent manual launch starts clean
+        const app = typeof getApp === 'function' ? getApp() : null
+        const globalData = app ? (app.globalData || app._options?.globalData) : null
+        if (globalData && globalData.wakeParams) {
+          wake = globalData.wakeParams
+          globalData.wakeParams = null // consume so subsequent manual launch starts clean
+        }
       } catch (e) {}
     }
 
@@ -156,6 +161,12 @@ Page({
     if (wake.mode === 'smart-check') {
       if (checkForWakeSignal()) {
         logEvent('SMART_WAKE_TRIGGER', { id: alarm.id })
+        // Immediately disarm the later final timer so it cannot ring at the target hour!
+        if (alarm.nativeIds && alarm.nativeIds.final) {
+          cancelIfSet(alarm.nativeIds.final)
+          alarm.nativeIds.final = 0
+          upsertAlarm(alarm)
+        }
         this.state.ringing = true
       } else {
         const remaining = (wake.checksRemaining || 1) - 1
@@ -225,7 +236,7 @@ Page({
         if (snoozeEnabled) {
           this.onSnooze()
         } else {
-          rearmAfterRing(this.state.alarm)
+          rearmAfterRing(this.state.alarm, this.state.wake?.mode)
           safeExit()
         }
       }
@@ -339,7 +350,7 @@ Page({
     if (!strategy || strategy.id === 'none') {
       this.cancelFallbackTimer()
       this.stopVibration()
-      rearmAfterRing(this.state.alarm)
+      rearmAfterRing(this.state.alarm, this.state.wake?.mode)
       safeExit()
       return
     }
@@ -381,7 +392,11 @@ Page({
     this.state.fallbackAlarmId = null
     if (id !== null && id !== undefined && id > 0) {
       try {
-        cancelNativeAlarm(id)
+        try {
+          cancelNativeAlarm({ id })
+        } catch (e1) {
+          cancelNativeAlarm(id)
+        }
       } catch (e) {}
     }
   },
@@ -409,7 +424,7 @@ Page({
     } catch (e) {}
 
     try {
-      rearmAfterRing(this.state.alarm)
+      rearmAfterRing(this.state.alarm, this.state.wake?.mode)
     } catch (e) {}
 
     this._exitTimer = setTimeout(() => {
