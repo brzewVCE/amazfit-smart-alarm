@@ -215,13 +215,14 @@ export function rearmAfterRing(alarm, wakeMode = 'final') {
  */
 export function snooze(alarm, minutes) {
   cancelNative(alarm)
+  alarm.targetTime = Math.floor(Date.now() / 1000) + minutes * 60
   alarm.nativeIds.final = set({
     url: RING_URL,
     delay: minutes * 60,
     store: true,
     param: JSON.stringify({ id: alarm.id, mode: 'final' }),
   })
-  logEvent('SNOOZE', { id: alarm.id, minutes, nativeId: alarm.nativeIds.final })
+  logEvent('SNOOZE', { id: alarm.id, minutes, nativeId: alarm.nativeIds.final, targetTime: alarm.targetTime })
   upsertAlarm(alarm)
 }
 

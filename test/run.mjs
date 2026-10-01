@@ -1071,6 +1071,59 @@ console.log('\n18. Bugfix Verification: Midnight Rollover in Smart Wake Rearm (T
   ok(hoursAhead > 20, 'rearmed alarm scheduled for next cycle (> 20h away), not tonight')
 }
 
+console.log('\n19. Bugfix Verification: Snooze targetTime & Reconcile Resilience (Task 3)')
+{
+  resetAllMocks()
+  const { createDraftAlarm } = await import('../alarm/model.js')
+  const { upsertAlarm, getAlarmById } = await import('../alarm/repository.js')
+  const { snooze, reconcileTimers } = await import('../alarm/scheduler.js')
+
+  // 19a. Once alarm that was originally set for 10 minutes ago
+  const nowSec = Math.floor(Date.now() / 1000)
+  const snoozedAlarm = createDraftAlarm()
+  snoozedAlarm.id = 303
+  snoozedAlarm.hour = 7
+  snoozedAlarm.minute = 0
+  snoozedAlarm.days = 0 // Once
+  snoozedAlarm.targetTime = nowSec - 600 // original ring time was 10 mins ago
+  upsertAlarm(snoozedAlarm)
+
+  // Snooze for 10 minutes
+  snooze(snoozedAlarm, 10)
+  const savedAfterSnooze = getAlarmById(303)
+  ok(
+    savedAfterSnooze.targetTime >= nowSec + 9 * 60,
+    'snooze updates targetTime to future snooze delay time'
+  )
+
+  // 19b. ReconcileTimers running during snooze does NOT expire the snoozed Once alarm
+  // Even if native timer was temporarily dropped/reset
+  alarmMock.__mock.reset()
+  reconcileTimers()
+  const afterReconcile = getAlarmById(303)
+  ok(
+    afterReconcile.enabled === true,
+    'snoozed Once alarm remains enabled after reconcileTimers (not falsely expired)'
+  )
+
+  // 19c. Past Once alarm with past targetTime is expired by reconcileTimers
+  const pastAlarm = createDraftAlarm()
+  pastAlarm.id = 304
+  pastAlarm.hour = 6
+  pastAlarm.minute = 30
+  pastAlarm.days = 0
+  pastAlarm.targetTime = nowSec - 1800 // 30 minutes in the past
+  upsertAlarm(pastAlarm)
+
+  alarmMock.__mock.reset()
+  reconcileTimers()
+  const afterPastReconcile = getAlarmById(304)
+  ok(
+    afterPastReconcile.enabled === false,
+    'past Once alarm with past targetTime is expired by reconcileTimers'
+  )
+}
+
 console.log(`\nALL ${passCount} CHECKS PASSED`)
 process.exit(0)
 
