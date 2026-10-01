@@ -1,5 +1,5 @@
 import { createWidget, widget, align, text_style } from '@zos/ui'
-import { push } from '@zos/router'
+import { push, replace } from '@zos/router'
 import { px } from '@zos/utils'
 import { getAlarms, APP_VERSION } from '../alarm'
 import { COLOR, formatTime, daysSummary, WidgetTracker } from '../ui'
@@ -14,11 +14,37 @@ Page({
     tracker: new WidgetTracker(),
   },
 
+  onInit() {
+    try {
+      const app = typeof getApp === 'function' ? getApp() : null
+      const globalData = app ? (app.globalData || app._options?.globalData) : null
+      if (globalData && globalData.wakeParams) {
+        replace({ url: 'page/ring.page' })
+        return
+      }
+    } catch (e) {}
+  },
+
   build() {
+    try {
+      const app = typeof getApp === 'function' ? getApp() : null
+      const globalData = app ? (app.globalData || app._options?.globalData) : null
+      if (globalData && globalData.wakeParams) {
+        return
+      }
+    } catch (e) {}
     this.render()
   },
 
   onShow() {
+    try {
+      const app = typeof getApp === 'function' ? getApp() : null
+      const globalData = app ? (app.globalData || app._options?.globalData) : null
+      if (globalData && globalData.wakeParams) {
+        replace({ url: 'page/ring.page' })
+        return
+      }
+    } catch (e) {}
     this.render()
   },
 

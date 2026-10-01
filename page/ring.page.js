@@ -8,8 +8,8 @@ import {
   resetDropWristScreenOff,
   pausePalmScreenOff,
   resetPalmScreenOff,
-  setWakeUpRelaunch,
 } from '@zos/display'
+import * as display from '@zos/display'
 import {
   getAlarmById,
   getAlarms,
@@ -48,8 +48,8 @@ function safeExit() {
     resetPalmScreenOff()
   } catch (e) {}
   try {
-    if (typeof setWakeUpRelaunch === 'function') {
-      setWakeUpRelaunch({ relaunch: false })
+    if (typeof display.setWakeUpRelaunch === 'function') {
+      display.setWakeUpRelaunch({ relaunch: false })
     }
   } catch (e) {}
   logEvent('SAFE_EXIT')
@@ -153,8 +153,8 @@ Page({
 
     // Arm anti-death watchdog: keep app relaunching if screen was turned off
     try {
-      if (typeof setWakeUpRelaunch === 'function') {
-        setWakeUpRelaunch({ relaunch: true })
+      if (typeof display.setWakeUpRelaunch === 'function') {
+        display.setWakeUpRelaunch({ relaunch: true })
       }
     } catch (e) {}
 
@@ -198,8 +198,8 @@ Page({
       setPageBrightTime({ brightTime: 180000 })
       pauseDropWristScreenOff({ duration: 180000 })
       pausePalmScreenOff({ duration: 180000 })
-      if (typeof setWakeUpRelaunch === 'function') {
-        setWakeUpRelaunch({ relaunch: true })
+      if (typeof display.setWakeUpRelaunch === 'function') {
+        display.setWakeUpRelaunch({ relaunch: true })
       }
     } catch (e) {}
 
@@ -502,8 +502,8 @@ Page({
       resetPalmScreenOff()
     } catch (e) {}
     try {
-      if (typeof setWakeUpRelaunch === 'function') {
-        setWakeUpRelaunch({ relaunch: false })
+      if (typeof display.setWakeUpRelaunch === 'function') {
+        display.setWakeUpRelaunch({ relaunch: false })
       }
     } catch (e) {}
     if (this.state.activeStrategy) {

@@ -1003,6 +1003,38 @@ console.log('\n16. Bugfix Verification: Storage Isolation & Clean Reset')
   ok(getAlarms().length === 0, 'cleared alarms remain empty after subsequent logEvent')
 }
 
+console.log('\n17. Bugfix Verification: Index Page Wake Forwarding (Task 1)')
+{
+  resetAllMocks()
+  routerMock.__mock.reset()
+  uiMock.__mock.reset()
+
+  // 17a. When app is woken by alarm, wakeParams is set on globalData
+  currentApp._options.globalData.wakeParams = { id: 8, mode: 'final' }
+
+  // indexPage onInit forwards to page/ring.page via replace
+  indexPage.onInit()
+  ok(
+    routerMock.__mock.calls.some((c) => c.fn === 'replace' && c.opts?.url === 'page/ring.page'),
+    'indexPage forwards to page/ring.page via replace when wakeParams is active'
+  )
+
+  // indexPage build does not render alarm list if wakeParams is active
+  uiMock.__mock.reset()
+  indexPage.build()
+  ok(uiMock.__mock.created.length === 0, 'indexPage skips rendering widgets during alarm wake forwarding')
+
+  // 17b. When launched normally without wakeParams, indexPage renders alarm list
+  routerMock.__mock.reset()
+  uiMock.__mock.reset()
+  currentApp._options.globalData.wakeParams = null
+
+  indexPage.onInit()
+  ok(!routerMock.__mock.calls.some((c) => c.fn === 'replace'), 'indexPage does not call replace on manual launch')
+  indexPage.build()
+  ok(uiMock.__mock.created.length > 0, 'indexPage renders normally on manual launch')
+}
+
 console.log(`\nALL ${passCount} CHECKS PASSED`)
 process.exit(0)
 
