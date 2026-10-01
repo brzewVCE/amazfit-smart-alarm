@@ -1,7 +1,7 @@
 import { exit, home, back } from '@zos/router'
 import { px } from '@zos/utils'
 import { Vibrator, VIBRATOR_SCENE_TIMER, VIBRATOR_SCENE_CALL } from '@zos/sensor'
-import { set as setNativeAlarm, cancel as cancelNativeAlarm } from '@zos/alarm'
+import { set as setNativeAlarm } from '@zos/alarm'
 import {
   setPageBrightTime,
   pauseDropWristScreenOff,
@@ -17,7 +17,7 @@ import {
   rearmAfterRing,
   snooze,
   cancelIfSet,
-  upsertAlarm,
+  disarmFinalTimer,
   checkForWakeSignal,
   SNOOZE_MINUTES,
   DEFAULT_SNOOZE_MINUTES,
@@ -161,12 +161,7 @@ Page({
     if (wake.mode === 'smart-check') {
       if (checkForWakeSignal()) {
         logEvent('SMART_WAKE_TRIGGER', { id: alarm.id })
-        // Immediately disarm the later final timer so it cannot ring at the target hour!
-        if (alarm.nativeIds && alarm.nativeIds.final) {
-          cancelIfSet(alarm.nativeIds.final)
-          alarm.nativeIds.final = 0
-          upsertAlarm(alarm)
-        }
+        disarmFinalTimer(alarm)
         this.state.ringing = true
       } else {
         const remaining = (wake.checksRemaining || 1) - 1
@@ -388,16 +383,9 @@ Page({
   },
 
   cancelFallbackTimer() {
-    const id = this.state.fallbackAlarmId
-    this.state.fallbackAlarmId = null
-    if (id !== null && id !== undefined && id > 0) {
-      try {
-        try {
-          cancelNativeAlarm({ id })
-        } catch (e1) {
-          cancelNativeAlarm(id)
-        }
-      } catch (e) {}
+    if (this.state.fallbackAlarmId) {
+      cancelIfSet(this.state.fallbackAlarmId)
+      this.state.fallbackAlarmId = null
     }
   },
 

@@ -1,6 +1,6 @@
 import { set, cancel, getAllAlarms } from '@zos/alarm'
 import { SMART_CHECK_INTERVAL_SEC } from './constants'
-import { getAlarms, upsertAlarm } from './repository'
+import { getAlarms, saveAlarms, upsertAlarm } from './repository'
 import { logEvent } from './diagnostics'
 
 const RING_URL = 'page/ring.page'
@@ -48,9 +48,13 @@ export function computeNextTimestamp(hour, minute, days, from = new Date()) {
   return Math.floor(base.getTime() / 1000)
 }
 
+export function toRawAlarmId(item) {
+  if (!item) return 0
+  return typeof item === 'object' && item !== null ? Number(item.id) || 0 : Number(item) || 0
+}
+
 export function cancelIfSet(id) {
-  if (!id) return
-  const rawId = typeof id === 'object' && id !== null ? id.id : id
+  const rawId = toRawAlarmId(id)
   if (!rawId) return
   try {
     try {
@@ -91,6 +95,33 @@ export function cancelAllNative() {
       }
     }
   } catch (e) {}
+}
+
+/**
+ * Cancels all active OS timers and wipes all stored alarms from the repository.
+ */
+export function clearAllAlarms() {
+  const all = getAlarms()
+  for (const a of all) {
+    cancelNative(a)
+  }
+  cancelAllNative()
+  saveAlarms([])
+  logEvent('ALARMS_RESET', { count: all.length })
+}
+
+/**
+ * Disarms the exact-time final timer of an alarm entity, zeroing its ID and persisting.
+ * Used when an early Smart Wake trigger occurs.
+ * @param {import('./model').Alarm} alarm
+ */
+export function disarmFinalTimer(alarm) {
+  if (!alarm || !alarm.nativeIds) return
+  if (alarm.nativeIds.final) {
+    cancelIfSet(alarm.nativeIds.final)
+    alarm.nativeIds.final = 0
+    upsertAlarm(alarm)
+  }
 }
 
 /**
@@ -240,7 +271,7 @@ export function reconcileTimers() {
     try {
       if (typeof getAllAlarms === 'function') {
         const raw = getAllAlarms() || []
-        activeOsIds = raw.map((item) => (typeof item === 'object' && item !== null ? item.id : item))
+        activeOsIds = raw.map(toRawAlarmId).filter(Boolean)
       }
     } catch (e) {}
 
@@ -290,7 +321,9 @@ export function reconcileTimers() {
         }
       }
     }
-  } catch (e) {}
+  } catch (e) {
+    logEvent('RECONCILE_ERR', { err: String(e && e.message ? e.message : e) })
+  }
   return rearmedCount
 }
 

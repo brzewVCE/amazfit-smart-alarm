@@ -10,11 +10,7 @@ import {
   getSystemDiagnosticInfo,
   formatLogsForQr,
   reconcileTimers,
-  getAlarms,
-  saveAlarms,
-  cancelNative,
-  cancelAllNative,
-  logEvent,
+  clearAllAlarms,
   APP_VERSION,
   APP_BUILD_CODE,
   APP_BUILD_DATE,
@@ -245,13 +241,7 @@ Page({
         text_size: px(18),
         color: COLOR.danger,
         click_func: () => {
-          const all = getAlarms()
-          for (const a of all) {
-            cancelNative(a)
-          }
-          cancelAllNative()
-          saveAlarms([])
-          logEvent('ALARMS_RESET', { count: all.length })
+          clearAllAlarms()
           this.render()
         },
       })

@@ -17,6 +17,7 @@
  * @property {number} [snoozeMinutes] - snooze duration in minutes
  * @property {CaptchaConfig} captcha - challenge configuration
  * @property {{ final: number, check: number }} nativeIds - native @zos/alarm ids, 0 = none
+ * @property {number} [targetTime] - UTC epoch seconds of scheduled ring
  */
 
 import { DEFAULT_SNOOZE_MINUTES } from './constants'
@@ -34,6 +35,7 @@ export const DEFAULT_CAPTCHA_CONFIG = {
  */
 export function normalizeAlarm(alarm) {
   if (!alarm) return alarm
+  alarm.id = Number(alarm.id) || 0
   if (!alarm.captcha) {
     alarm.captcha = { ...DEFAULT_CAPTCHA_CONFIG }
   }

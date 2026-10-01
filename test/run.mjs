@@ -1124,6 +1124,54 @@ console.log('\n19. Bugfix Verification: Snooze targetTime & Reconcile Resilience
   )
 }
 
+console.log('\n20. Bugfix Verification: Domain Encapsulation, DRY & Model Normalization (Tasks 4-6)')
+{
+  resetAllMocks()
+  const { createDraftAlarm, normalizeAlarm } = await import('../alarm/model.js')
+  const { getAlarms, upsertAlarm, getAlarmById } = await import('../alarm/repository.js')
+  const {
+    scheduleAlarm,
+    disarmFinalTimer,
+    clearAllAlarms,
+    toRawAlarmId,
+  } = await import('../alarm/scheduler.js')
+  const { getLogs } = await import('../alarm/diagnostics.js')
+
+  // 20a. toRawAlarmId helper handles primitive number, object { id }, and null/undefined
+  ok(toRawAlarmId(42) === 42, 'toRawAlarmId unwraps primitive number')
+  ok(toRawAlarmId({ id: 99 }) === 99, 'toRawAlarmId unwraps object { id }')
+  ok(toRawAlarmId({ id: '105' }) === 105, 'toRawAlarmId coerces string id in object')
+  ok(toRawAlarmId(null) === 0, 'toRawAlarmId handles null')
+  ok(toRawAlarmId(undefined) === 0, 'toRawAlarmId handles undefined')
+
+  // 20b. normalizeAlarm coerces string id to number
+  const rawAlarm = { id: '77', hour: 8, minute: 0 }
+  normalizeAlarm(rawAlarm)
+  ok(rawAlarm.id === 77 && typeof rawAlarm.id === 'number', 'normalizeAlarm coerces id to number')
+
+  // 20c. disarmFinalTimer zeroes final nativeId and cancels it
+  const a = createDraftAlarm()
+  a.id = 401
+  a.hour = 9
+  a.minute = 0
+  upsertAlarm(a)
+  scheduleAlarm(a)
+
+  const finalId = a.nativeIds.final
+  ok(alarmMock.__mock.active.has(finalId), 'final timer active before disarmFinalTimer')
+  disarmFinalTimer(a)
+  ok(!alarmMock.__mock.active.has(finalId), 'final timer cancelled by disarmFinalTimer')
+  ok(a.nativeIds.final === 0, 'alarm nativeIds.final zeroed in memory')
+  const persisted = getAlarmById(401)
+  ok(persisted.nativeIds.final === 0, 'persisted alarm has final nativeId zeroed')
+
+  // 20d. clearAllAlarms wipes all alarms and OS timers
+  clearAllAlarms()
+  ok(getAlarms().length === 0, 'clearAllAlarms empties repository')
+  ok(alarmMock.__mock.active.size === 0, 'clearAllAlarms cancels all OS timers')
+  ok(getLogs().some((l) => l.tag === 'ALARMS_RESET'), 'clearAllAlarms logs ALARMS_RESET')
+}
+
 console.log(`\nALL ${passCount} CHECKS PASSED`)
 process.exit(0)
 

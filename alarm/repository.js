@@ -27,8 +27,8 @@ export function saveAlarms(alarms) {
  * @returns {import('./model').Alarm|null}
  */
 export function getAlarmById(id) {
-  const numId = Number(id)
-  const alarm = getAlarms().find((a) => Number(a.id) === numId)
+  const numId = Number(id) || 0
+  const alarm = getAlarms().find((a) => a.id === numId)
   return alarm ? normalizeAlarm(alarm) : null
 }
 
@@ -39,9 +39,8 @@ export function getAlarmById(id) {
  */
 export function upsertAlarm(alarm) {
   normalizeAlarm(alarm)
-  alarm.id = Number(alarm.id)
   const alarms = getAlarms()
-  const index = alarms.findIndex((a) => Number(a.id) === alarm.id)
+  const index = alarms.findIndex((a) => a.id === alarm.id)
   if (index >= 0) {
     alarms[index] = alarm
   } else {
@@ -56,8 +55,8 @@ export function upsertAlarm(alarm) {
  * @param {number} id
  */
 export function removeAlarm(id) {
-  const numId = Number(id)
-  saveAlarms(getAlarms().filter((a) => Number(a.id) !== numId))
+  const numId = Number(id) || 0
+  saveAlarms(getAlarms().filter((a) => a.id !== numId))
 }
 
 /**

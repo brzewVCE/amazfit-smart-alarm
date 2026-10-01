@@ -34,6 +34,9 @@ export {
   rearmAfterRing,
   snooze,
   reconcileTimers,
+  toRawAlarmId,
+  disarmFinalTimer,
+  clearAllAlarms,
 } from './scheduler'
 
 export { checkForWakeSignal } from './smart-wake'
