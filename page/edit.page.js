@@ -408,6 +408,26 @@ Page({
     this.render()
   },
 
+  /** Renders a standard Save button with safe bounds. Returns the height used. */
+  renderSaveButton(y, h = 58, w = 396) {
+    const bounds = getCenteredBounds(y, h, w)
+    this.track(
+      createWidget(widget.BUTTON, {
+        x: px(bounds.x),
+        y: px(y),
+        w: px(bounds.w),
+        h: px(h),
+        radius: px(20),
+        normal_color: COLOR.primary,
+        press_color: COLOR.primaryDim,
+        text: 'Save',
+        text_size: px(28),
+        click_func: () => this.saveAndExit(),
+      })
+    )
+    return h
+  },
+
   /** A label + native SLIDE_SWITCH row. Returns the row height used. */
   renderSwitchRow(y, labelText, checked, onChange) {
     const h = 50
@@ -875,22 +895,7 @@ Page({
     y += 88 + 14
 
     // Primary Save button - visible immediately on-screen without requiring scrolling
-    const saveTopBounds = getCenteredBounds(y, 58, 396)
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(saveTopBounds.x),
-        y: px(y),
-        w: px(saveTopBounds.w),
-        h: px(58),
-        radius: px(20),
-        normal_color: COLOR.primary,
-        press_color: COLOR.primaryDim,
-        text: 'Save',
-        text_size: px(28),
-        click_func: () => this.saveAndExit(),
-      })
-    )
-    y += 58 + 18
+    y += this.renderSaveButton(y, 58, 396) + 18
 
     y += this.renderSwitchRow(y, 'Alarm enabled', alarm.enabled, (checked) =>
       this.setEnabled(checked)
@@ -992,23 +997,8 @@ Page({
     )
     y += 60 + 20
 
-    // Save button
-    const saveBounds = getCenteredBounds(y, 64, 384)
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(saveBounds.x),
-        y: px(y),
-        w: px(saveBounds.w),
-        h: px(64),
-        radius: px(20),
-        normal_color: COLOR.primary,
-        press_color: COLOR.primaryDim,
-        text: 'Save',
-        text_size: px(28),
-        click_func: () => this.saveAndExit(),
-      })
-    )
-    y += 64 + 18
+    // Secondary Save button at bottom of settings
+    y += this.renderSaveButton(y, 58, 396) + 18
 
     // Delete Alarm button at bottom (for existing alarms)
     if (!this.state.isNew) {

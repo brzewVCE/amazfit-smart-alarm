@@ -940,7 +940,9 @@ console.log('\n15. Bugfix Verification: Legacy Once Alarm Expiry & UI Save/Delet
   // 15b. Edit page Save button and logging
   editPage.onInit('id=0')
   editPage.build()
-  ok(byText('Save') !== undefined, 'prominent Save button rendered on edit page')
+  const saveButtons = uiMock.__mock.created.filter((w) => w._opts && w._opts.text === 'Save')
+  ok(saveButtons.length === 2, 'both top and bottom Save buttons are rendered')
+  ok(saveButtons[0]._opts.h === 58 && saveButtons[1]._opts.h === 58, 'both Save buttons share standardized height of 58px')
   byText('Save')._opts.click_func()
   ok(getLogs().some((l) => l.tag === 'ALARM_SAVE'), 'ALARM_SAVE logged on saving alarm')
 
