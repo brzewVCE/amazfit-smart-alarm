@@ -181,13 +181,20 @@ export function rearmAfterRing(alarm, wakeMode = 'final') {
     cancelNative(alarm)
 
     if (alarm.days) {
-      const fromDate = new Date()
       if (wakeMode === 'smart-check') {
         // Today's wake-up already completed early via Smart Wake.
-        // Advance schedule calculation so it does NOT re-schedule for today's target time!
-        fromDate.setHours(alarm.hour, alarm.minute, 1, 0)
+        // Advance schedule calculation past the target time of the alarm that just rang,
+        // correctly handling midnight crossing (e.g. 00:15 alarm triggered at 23:55).
+        const nowSec = Math.floor(Date.now() / 1000)
+        let baseSec = alarm.targetTime || 0
+        if (!baseSec || baseSec <= nowSec) {
+          const windowSec = (alarm.smartWindow || 10) * 60
+          baseSec = nowSec + windowSec
+        }
+        scheduleAlarm(alarm, new Date((baseSec + 1) * 1000))
+      } else {
+        scheduleAlarm(alarm)
       }
-      scheduleAlarm(alarm, fromDate)
       logEvent('REARM_REPEAT', { id: alarm.id, days: alarm.days })
     } else {
       alarm.enabled = false

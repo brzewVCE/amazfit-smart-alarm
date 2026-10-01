@@ -1035,6 +1035,42 @@ console.log('\n17. Bugfix Verification: Index Page Wake Forwarding (Task 1)')
   ok(uiMock.__mock.created.length > 0, 'indexPage renders normally on manual launch')
 }
 
+console.log('\n18. Bugfix Verification: Midnight Rollover in Smart Wake Rearm (Task 2)')
+{
+  const { createDraftAlarm } = await import('../alarm/model.js')
+  const { upsertAlarm, getAlarmById } = await import('../alarm/repository.js')
+  const { rearmAfterRing } = await import('../alarm/scheduler.js')
+
+  // Repeating alarm set for 00:15 every day
+  const midAlarm = createDraftAlarm()
+  midAlarm.id = 202
+  midAlarm.hour = 0
+  midAlarm.minute = 15
+  midAlarm.days = 0b01111111 // Every day
+  midAlarm.smart = true
+  midAlarm.smartWindow = 20
+
+  // Target was tomorrow at 00:15 (e.g. crossing midnight)
+  const tomorrowMidnight = new Date()
+  tomorrowMidnight.setDate(tomorrowMidnight.getDate() + 1)
+  tomorrowMidnight.setHours(0, 15, 0, 0)
+  const originalTarget = Math.floor(tomorrowMidnight.getTime() / 1000)
+  midAlarm.targetTime = originalTarget
+  midAlarm.nativeIds = { final: 991, check: 0 }
+  upsertAlarm(midAlarm)
+
+  // Smart wake fires at 23:55 (before midnight)
+  rearmAfterRing(midAlarm, 'smart-check')
+  const rearmed = getAlarmById(202)
+  ok(rearmed.enabled === true, 'repeating alarm remains enabled')
+  ok(
+    rearmed.targetTime > originalTarget,
+    'rearmed repeating alarm targetTime is strictly after the target time of the alarm that just rang'
+  )
+  const hoursAhead = (rearmed.targetTime - Math.floor(Date.now() / 1000)) / 3600
+  ok(hoursAhead > 20, 'rearmed alarm scheduled for next cycle (> 20h away), not tonight')
+}
+
 console.log(`\nALL ${passCount} CHECKS PASSED`)
 process.exit(0)
 
