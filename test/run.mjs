@@ -1174,6 +1174,18 @@ console.log('\n20. Bugfix Verification: Domain Encapsulation, DRY & Model Normal
   ok(getLogs().some((l) => l.tag === 'ALARMS_RESET'), 'clearAllAlarms logs ALARMS_RESET')
 }
 
+console.log('\n21. Release Verification: Version Consistency across Manifests')
+{
+  const { APP_VERSION, APP_BUILD_CODE } = await import('../alarm/version.js')
+  const fs = await import('fs')
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  const app = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8'))
+
+  ok(APP_VERSION === pkg.version, 'package.json version matches alarm/version.js')
+  ok(APP_VERSION === app.app.version.name, 'app.json version name matches alarm/version.js')
+  ok(APP_BUILD_CODE === app.app.version.code, 'app.json version code matches alarm/version.js')
+}
+
 console.log(`\nALL ${passCount} CHECKS PASSED`)
 process.exit(0)
 
