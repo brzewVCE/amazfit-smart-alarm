@@ -16,14 +16,17 @@ DEVICE_TARGETS = {
     'active': {
         'platform_hash': '5ef588f4c6619149b40cec981430eefc',
         'resolution': '390x450',
+        'cpu': 'APOLLO',
     },
     'balance': {
         'platform_hash': 'df3bc6efe80537203428e518f8bf61e0',
         'resolution': '480x480',
+        'cpu': 'NXP',
     },
     'bip5': {
         'platform_hash': 'ee199b977ba8f1ac10bde923c5454bc1',
         'resolution': '320x380',
+        'cpu': 'ZPS',
     },
 }
 
@@ -51,7 +54,9 @@ def sync(target_device='active'):
         manifest = json.loads(zab.read('manifest.json').decode('utf-8'))
         for item in manifest.get('zpks', []):
             for plat in item.get('platforms', []):
-                if plat.get('screenResolution') == target_info['resolution']:
+                if plat.get('screenResolution') == target_info['resolution'] and (
+                    target_info.get('cpu') is None or plat.get('cpuPlatform') == target_info['cpu']
+                ):
                     matching_zpk_name = item['name']
                     break
             if matching_zpk_name:
@@ -83,6 +88,7 @@ def sync(target_device='active'):
     subprocess.run(["docker", "cp", f"{staging_dir}/.", "zeppos-sim:/tmp/app_staging/"], check=True)
 
     print(f"Flashing files into {norflash_container_path} via mtools...")
+    subprocess.run(["docker", "exec", "zeppos-sim", "bash", "-c", "echo 'mtools_lower_case=1' > /root/.mtoolsrc"], check=True)
     # Ensure target directory exists in FAT
     subprocess.run(
         ["docker", "exec", "zeppos-sim", "mmd", "-D", "s", "-i", norflash_container_path, f"::/DATA/JS_APPS/{APP_ID_HEX}"],
