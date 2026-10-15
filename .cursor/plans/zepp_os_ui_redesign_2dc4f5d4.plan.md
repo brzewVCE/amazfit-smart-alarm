@@ -28,16 +28,16 @@ todos:
     status: completed
   - id: ring-screen-viewport-and-centering
     content: "Krok 10: Ekran dzwonienia alarmu - wyśrodkowanie, dopasowanie rozmiarów, eliminacja scrollowania (brak overflow)"
-    status: in_progress
+    status: completed
   - id: captcha-screen-progress-and-viewport
     content: "Krok 11: Ekran CAPTCHA - eliminacja scrolla, naprawa paska postępu (progress bar) i proporcji"
-    status: pending
+    status: completed
   - id: time-picker-numpad-cleanup
     content: "Krok 12: Ekran wyboru czasu - klawiatura z ⌫ i OK, bez Cancel/Confirm i bez tytułu"
-    status: pending
+    status: completed
   - id: dev-menu-remove-back-buttons
     content: "Krok 13: Dev Menu - usunięcie < Back oraz Back to top"
-    status: pending
+    status: completed
   - id: captcha-walking-animation
     content: "Krok 5: Dodanie animacji czynności chodu (IMG_ANIM) w wyzwaniu Zombie Walk"
     status: pending
