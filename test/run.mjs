@@ -171,11 +171,20 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   preset30._opts.click_func()
   ok(editPage.state.tempMinute === 30, 'clicking preset :30 sets tempMinute to 30')
 
-  editPage.state.tempHour = 7
-  byText('Confirm')._opts.click_func()
-  ok(editPage.state.mode === 'settings', 'confirming time returns to settings screen')
-  ok(editPage.state.alarm.hour === 7 && editPage.state.alarm.minute === 30, 'time selection updates alarm hour and minute')
+  // Verify normalized Digit Pad 3x4 is rendered
+  ok(byText('1') !== undefined && byText('9') !== undefined, 'digit pad numeric keys are rendered')
+  ok(byText('C') !== undefined && byText('OK') !== undefined, 'digit pad clear and OK action keys are rendered')
 
+  // Test digit input: select hour and click digit 7
+  editPage.state.timeEditField = 'hour'
+  editPage.state.tempHour = 0
+  byText('7')._opts.click_func()
+  ok(editPage.state.tempHour === 7, 'clicking digit 7 on keypad updates tempHour to 7')
+
+  // Test OK on digit pad saves time and exits
+  byText('OK')._opts.click_func()
+  ok(editPage.state.mode === 'settings', 'OK on digit pad returns to settings screen')
+  ok(editPage.state.alarm.hour === 7 && editPage.state.alarm.minute === 30, 'digit pad selection updates alarm hour and minute')
   // Open Wake Mode menu from the settings screen
   const wakeBtn = uiMock.__mock.created.find(
     (w) => typeof w._opts.text === 'string' && w._opts.text.startsWith('Wake Mode:')

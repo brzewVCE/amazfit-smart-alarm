@@ -46,6 +46,7 @@ Page({
     mode: 'settings', // 'settings' | 'time' | 'captcha' | 'smart' | 'snooze'
     tempHour: 0,
     tempMinute: 0,
+    timeEditField: 'hour', // 'hour' | 'minute'
     hourWidget: null,
     minWidget: null,
     tracker: new WidgetTracker(),
@@ -54,6 +55,8 @@ Page({
   onInit(paramsStr) {
     this._isDestroyed = false
     this._isExiting = false
+    this.state.mode = 'settings'
+    this.state.timeEditField = 'hour'
 
     try {
       setScrollMode({
@@ -168,6 +171,110 @@ Page({
 
     return headerHeight
   },
+  handleKeypadDigit(digit) {
+    if (this.state.timeEditField === 'hour') {
+      const nextHour = this.state.tempHour * 10 + digit
+      if (nextHour <= 23 && this.state.tempHour > 0) {
+        this.state.tempHour = nextHour
+        this.state.timeEditField = 'minute'
+      } else if (digit >= 3) {
+        this.state.tempHour = digit
+        this.state.timeEditField = 'minute'
+      } else {
+        this.state.tempHour = digit
+      }
+    } else {
+      const nextMinute = (this.state.tempMinute * 10 + digit) % 100
+      this.state.tempMinute = nextMinute > 59 ? digit : nextMinute
+    }
+    this.render()
+  },
+
+  handleKeypadClear() {
+    if (this.state.timeEditField === 'hour') {
+      this.state.tempHour = Math.floor(this.state.tempHour / 10)
+    } else {
+      this.state.tempMinute = Math.floor(this.state.tempMinute / 10)
+    }
+    this.render()
+  },
+
+  commitTimeSelection() {
+    this.state.alarm.hour = this.state.tempHour
+    this.state.alarm.minute = this.state.tempMinute
+    this.setMode('settings')
+  },
+
+  renderRadioList(y, optionList, selectedOptionKey, onSelect) {
+    if (!Array.isArray(optionList) || optionList.length === 0) return 0
+    const hasRoundScreen = isRoundScreen()
+    const rowHeight = 60
+    const rowGap = 10
+    let currentY = y
+
+    optionList.forEach((option) => {
+      const isSelected = option.optionKey !== undefined && option.optionKey === selectedOptionKey
+      const cardBounds = getCenteredBounds(
+        currentY,
+        rowHeight,
+        hasRoundScreen ? 340 : 396
+      )
+      const cardX = cardBounds.x
+      const cardWidth = cardBounds.w
+
+      // Row Button
+      this.track(
+        createWidget(widget.BUTTON, {
+          x: px(cardX),
+          y: px(currentY),
+          w: px(cardWidth),
+          h: px(rowHeight),
+          radius: px(16),
+          normal_color: isSelected ? COLOR.surfaceAlt : COLOR.surface,
+          press_color: COLOR.border,
+          text: option.label,
+          text_size: px(26),
+          color: isSelected ? COLOR.text : COLOR.textDim,
+          align_h: align.CENTER_H,
+          click_func: () => {
+            onSelect(option.optionKey)
+            this.render()
+          },
+        })
+      )
+
+      // Outer radio circle
+      this.track(
+        createWidget(widget.FILL_RECT, {
+          x: px(cardX + 16),
+          y: px(currentY + Math.floor((rowHeight - 24) / 2)),
+          w: px(24),
+          h: px(24),
+          radius: px(12),
+          color: isSelected ? COLOR.primary : COLOR.border,
+        })
+      )
+
+      // Inner radio dot if selected
+      if (isSelected) {
+        this.track(
+          createWidget(widget.FILL_RECT, {
+            x: px(cardX + 22),
+            y: px(currentY + Math.floor((rowHeight - 12) / 2)),
+            w: px(12),
+            h: px(12),
+            radius: px(6),
+            color: COLOR.text,
+          })
+        )
+      }
+
+      currentY += rowHeight + rowGap
+    })
+
+    return currentY - y
+  },
+
 
   clear() {
     this.state.tracker.clear()
@@ -210,70 +317,24 @@ Page({
     const isRound = isRoundScreen()
     let y = isRound ? 84 : 56
 
-    const titleBounds = getCenteredBounds(y, 40, 384)
+    y += this.renderHeader(y, 'Set Time') + 12
 
-    // Title
-    this.track(
-      createWidget(widget.TEXT, {
-        x: px(titleBounds.x),
-        y: px(y),
-        w: px(titleBounds.w),
-        h: px(40),
-        text: 'Set Time',
-        text_size: px(28),
-        color: COLOR.textDim,
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-      })
-    )
-    y += 40 + 16
-
-    // Hour Up Button (+)
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(46),
-        y: px(y),
-        w: px(144),
-        h: px(62),
-        radius: px(18),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: '+',
-        text_size: px(36),
-        click_func: () => this.setTempHour(this.state.tempHour + 1),
-      })
-    )
-
-    // Minute Up Button (+)
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(242),
-        y: px(y),
-        w: px(144),
-        h: px(62),
-        radius: px(18),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: '+',
-        text_size: px(36),
-        click_func: () => this.setTempMinute(this.state.tempMinute + 1),
-      })
-    )
-    y += 62 + 10
-
-    // Hour Display Button (tap cycles +1)
+    // Digital display of Hour and Minute
     this.state.hourWidget = this.track(
       createWidget(widget.BUTTON, {
         x: px(46),
         y: px(y),
         w: px(144),
-        h: px(88),
+        h: px(76),
         radius: px(18),
-        normal_color: COLOR.surfaceAlt,
+        normal_color: this.state.timeEditField === 'hour' ? COLOR.primaryDim : COLOR.surfaceAlt,
         press_color: COLOR.border,
         text: pad(this.state.tempHour),
-        text_size: px(56),
-        click_func: () => this.setTempHour(this.state.tempHour + 1),
+        text_size: px(52),
+        click_func: () => {
+          this.state.timeEditField = 'hour'
+          this.render()
+        },
       })
     )
 
@@ -283,64 +344,34 @@ Page({
         x: px(196),
         y: px(y),
         w: px(40),
-        h: px(88),
+        h: px(76),
         text: ':',
-        text_size: px(52),
+        text_size: px(48),
         color: COLOR.primary,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
       })
     )
 
-    // Minute Display Button (tap cycles +5)
+    // Minute Display Button
     this.state.minWidget = this.track(
       createWidget(widget.BUTTON, {
         x: px(242),
         y: px(y),
         w: px(144),
-        h: px(88),
+        h: px(76),
         radius: px(18),
-        normal_color: COLOR.surfaceAlt,
+        normal_color: this.state.timeEditField === 'minute' ? COLOR.primaryDim : COLOR.surfaceAlt,
         press_color: COLOR.border,
         text: pad(this.state.tempMinute),
-        text_size: px(56),
-        click_func: () => this.setTempMinute(this.state.tempMinute + 5),
+        text_size: px(52),
+        click_func: () => {
+          this.state.timeEditField = 'minute'
+          this.render()
+        },
       })
     )
-    y += 88 + 10
-
-    // Hour Down Button (-)
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(46),
-        y: px(y),
-        w: px(144),
-        h: px(62),
-        radius: px(18),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: '-',
-        text_size: px(36),
-        click_func: () => this.setTempHour(this.state.tempHour - 1),
-      })
-    )
-
-    // Minute Down Button (-)
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(242),
-        y: px(y),
-        w: px(144),
-        h: px(62),
-        radius: px(18),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: '-',
-        text_size: px(36),
-        click_func: () => this.setTempMinute(this.state.tempMinute - 1),
-      })
-    )
-    y += 62 + 20
+    y += 76 + 10
 
     // Quick minute presets (:00, :15, :30, :45)
     const presets = [
@@ -357,17 +388,65 @@ Page({
           x: px(21 + i * (preW + preGap)),
           y: px(y),
           w: px(preW),
-          h: px(48),
+          h: px(44),
           radius: px(14),
           normal_color: COLOR.surface,
           press_color: COLOR.primaryDim,
           text: p.label,
-          text_size: px(24),
+          text_size: px(22),
           click_func: () => this.setTempMinute(p.val),
         })
       )
     })
-    y += 48 + 24
+    y += 44 + 12
+
+    // Unified Digit Pad 3x4: [1][2][3], [4][5][6], [7][8][9], [C][0][OK]
+    const keypadRowList = [
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+      ['7', '8', '9'],
+      ['C', '0', 'OK'],
+    ]
+    const keyWidth = 114
+    const keyHeight = 48
+    const keyGap = 10
+    const keypadStartX = Math.floor((DESIGN_WIDTH - (3 * keyWidth + 2 * keyGap)) / 2)
+
+    keypadRowList.forEach((row) => {
+      row.forEach((keyLabel, colIndex) => {
+        const keyX = keypadStartX + colIndex * (keyWidth + keyGap)
+        const isConfirmKey = keyLabel === 'OK'
+        const isClearKey = keyLabel === 'C'
+        const normalColor = isConfirmKey ? COLOR.primary : COLOR.surfaceAlt
+        const pressColor = isConfirmKey ? COLOR.primaryDim : COLOR.border
+
+        this.track(
+          createWidget(widget.BUTTON, {
+            x: px(keyX),
+            y: px(y),
+            w: px(keyWidth),
+            h: px(keyHeight),
+            radius: px(14),
+            normal_color: normalColor,
+            press_color: pressColor,
+            text: keyLabel,
+            text_size: px(24),
+            color: isConfirmKey ? COLOR.background : COLOR.text,
+            click_func: () => {
+              if (isConfirmKey) {
+                this.commitTimeSelection()
+              } else if (isClearKey) {
+                this.handleKeypadClear()
+              } else {
+                this.handleKeypadDigit(Number(keyLabel))
+              }
+            },
+          })
+        )
+      })
+      y += keyHeight + 8
+    })
+    y += 10
 
     // Cancel Button
     this.track(
@@ -375,12 +454,12 @@ Page({
         x: px(24),
         y: px(y),
         w: px(184),
-        h: px(64),
-        radius: px(20),
+        h: px(58),
+        radius: px(18),
         normal_color: COLOR.surface,
         press_color: COLOR.border,
         text: 'Cancel',
-        text_size: px(28),
+        text_size: px(26),
         click_func: () => {
           this.setMode('settings')
         },
@@ -393,20 +472,19 @@ Page({
         x: px(224),
         y: px(y),
         w: px(184),
-        h: px(64),
-        radius: px(20),
+        h: px(58),
+        radius: px(18),
         normal_color: COLOR.primary,
         press_color: COLOR.primaryDim,
         text: 'Confirm',
-        text_size: px(28),
+        text_size: px(26),
+        color: COLOR.background,
         click_func: () => {
-          this.state.alarm.hour = this.state.tempHour
-          this.state.alarm.minute = this.state.tempMinute
-          this.setMode('settings')
+          this.commitTimeSelection()
         },
       })
     )
-    y += 64 + 18
+    y += 58 + 18
 
     // Bottom scroll padding spacer using FILL_RECT
     this.track(
@@ -546,31 +624,13 @@ Page({
     y += this.renderHeader(y, 'CAPTCHA Menu')
     y += 20
 
-    // Method selection buttons for all registered CAPTCHA strategies
-    const btnW = 184
-    const totalW = available.length * btnW + (available.length - 1) * 12
-    const startX = Math.floor((DESIGN_WIDTH - totalW) / 2)
-    available.forEach((strat, i) => {
-      const isSelected = currentStrategy.id === strat.id
-      this.track(
-        createWidget(widget.BUTTON, {
-          x: px(startX + i * (btnW + 12)),
-          y: px(y),
-          w: px(btnW),
-          h: px(60),
-          radius: px(18),
-          normal_color: isSelected ? COLOR.primary : COLOR.surface,
-          press_color: COLOR.primaryDim,
-          text: strat.label,
-          text_size: strat.label.length > 8 ? px(22) : px(26),
-          click_func: () => {
-            alarm.captcha.type = strat.id
-            this.render()
-          },
-        })
-      )
-    })
-    y += 60 + 20
+    const strategyOptionList = available.map((strategy) => ({
+      label: strategy.label,
+      optionKey: strategy.id,
+    }))
+    y += this.renderRadioList(y, strategyOptionList, alarm.captcha.type, (selectedId) => {
+      alarm.captcha.type = selectedId
+    }) + 10
 
     // Delegate rendering specific configuration controls to the active strategy
     if (currentStrategy && currentStrategy.renderSettings) {
@@ -645,33 +705,13 @@ Page({
       )
       y += 32 + 14
 
-      // Window option buttons: [10 min] [20 min] [30 min]
-      const optW = 120
-      const optGap = 12
-      const startX = Math.floor((DESIGN_WIDTH - (3 * optW + 2 * optGap)) / 2)
-
-      SMART_WINDOWS.forEach((win, i) => {
-        const isSelected = alarm.smartWindow === win
-        this.track(
-          createWidget(widget.BUTTON, {
-            x: px(startX + i * (optW + optGap)),
-            y: px(y),
-            w: px(optW),
-            h: px(62),
-            radius: px(18),
-            normal_color: isSelected ? COLOR.primary : COLOR.surface,
-            press_color: isSelected ? COLOR.primaryDim : COLOR.surfaceAlt,
-            text: `${win} min`,
-            text_size: px(24),
-            click_func: () => {
-              alarm.smartWindow = win
-              this.render()
-            },
-          })
-        )
-      })
-      y += 62 + 20
-
+      const smartWindowOptionList = SMART_WINDOWS.map((win) => ({
+        label: `${win} min`,
+        optionKey: win,
+      }))
+      y += this.renderRadioList(y, smartWindowOptionList, alarm.smartWindow, (selectedWin) => {
+        alarm.smartWindow = selectedWin
+      }) + 10
       // Explanatory description
       const descH = 160
       this.track(
@@ -776,32 +816,13 @@ Page({
       )
       y += 32 + 14
 
-      // Duration option buttons: [5m] [10m] [15m] [20m]
-      const optW = 90
-      const optGap = 10
-      const startX = Math.floor((DESIGN_WIDTH - (4 * optW + 3 * optGap)) / 2)
-
-      SNOOZE_OPTIONS.forEach((min, i) => {
-        const isSelected = currentMin === min
-        this.track(
-          createWidget(widget.BUTTON, {
-            x: px(startX + i * (optW + optGap)),
-            y: px(y),
-            w: px(optW),
-            h: px(60),
-            radius: px(18),
-            normal_color: isSelected ? COLOR.primary : COLOR.surface,
-            press_color: isSelected ? COLOR.primaryDim : COLOR.surfaceAlt,
-            text: `${min} min`,
-            text_size: px(22),
-            click_func: () => {
-              alarm.snoozeMinutes = min
-              this.render()
-            },
-          })
-        )
-      })
-      y += 60 + 20
+      const snoozeOptionList = SNOOZE_OPTIONS.map((min) => ({
+        label: `${min} min`,
+        optionKey: min,
+      }))
+      y += this.renderRadioList(y, snoozeOptionList, currentMin, (selectedMin) => {
+        alarm.snoozeMinutes = selectedMin
+      }) + 10
 
       // Explanatory description
       const descH = 160
@@ -901,6 +922,7 @@ Page({
         click_func: () => {
           this.state.tempHour = alarm.hour
           this.state.tempMinute = alarm.minute
+          this.state.timeEditField = 'hour'
           this.setMode('time')
         },
       })

@@ -10,7 +10,7 @@ todos:
     status: completed
   - id: normalized-number-and-preset-editors
     content: Normalizacja edycji parametrów do 2 typów - Typ A (selektor dyskretny) i Typ B (klawiatura numeryczna)
-    status: pending
+    status: completed
   - id: zepp-os-vector-icon
     content: Zmiana ikony aplikacji na styl Zepp OS (okrąg 248x248px z gradientem i wektorowym obrysem budzika)
     status: pending
