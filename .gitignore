@@ -1,54 +1,17 @@
-# >>> talaka (managed) >>>
-# Managed by talaka — a per-developer tool, NOT intended for team sync.
-# Re-run `talaka/shared/lifecycle/tools/init.sh` to refresh, or `talaka/shared/lifecycle/tools/teardown.sh`
-# to remove the whole block. Edits inside this block are overwritten on init.
-#
-# The kit commits nothing of its own: a teammate who does not use talaka
-# sees none of this, and a second kit user just re-runs init.sh to regenerate
-# it. Everything below is personal working state. (knowledge-curating's wiki/ lives at the
-# project root, outside this dir, precisely so it CAN be committed.)
-#
-# --- Artefacts: all per-developer pipeline state (memory, features, PIPELINE.md, PROJECT.md, …) ---
-.tlk/
-#
-# --- Kit-installed agent + skill copies (personal; Veles ratchets these in place) ---
-.claude/agents/bagnik.md
-.claude/agents/cmok.md
-.claude/agents/mokash.md
-.claude/agents/veles.md
-.claude/agents/yaga.md
-.claude/agents/zlydni.md
-.claude/skills/architecture-planning/
-.claude/skills/assumptions-challenging/
-.claude/skills/bugs-diagnosing/
-.claude/skills/cli-designing/
-.claude/skills/codebase-mapping/
-.claude/skills/consistency-auditing/
-.claude/skills/knowledge-curating/
-.claude/skills/mockups-creating/
-.claude/skills/patterns-adapting/
-.claude/skills/prompts-building/
-.claude/skills/requirements-eliciting/
-.claude/skills/tasks-researching/
-.claude/skills/ux-designing/
-# <<< talaka (managed) <<<
-
-# --- Project (app) ---
-node_modules/
-coverage/
-dist/
-.zeus_env
-.zbs.log
-
-# --- Python ---
-__pycache__/
-*.py[cod]
-*$py.class
-
-.specstory/
-# docs/ was blanket-ignored because tooling (.specstory) drops output there.
-# Our own project docs are tracked:
-docs/*
-!docs/inspiration.md
-!docs/inspo/
-!docs/ZEPP_OS_AESTHETICS.md
+.DS_Store
+node_modules/**
+dist/*
+npm-debug.log
+yarn-debug.log*
+yarn-error.log*
+yarn.lock
+package-lock.json
+selenium-debug.log
+.idea
+.vscode
+*.suo
+*.ntvs*
+*.njsproj
+*.sln__pycache__/
+docs/inspo/
+scripts/assets

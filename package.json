@@ -8,8 +8,11 @@
     "preview": "zeus preview",
     "build": "echo \"\" | zeus build",
     "doctor": "zeus doctor",
+    "inspo": "bash scripts/fetch_inspo.sh",
     "serve:qr": "python3 scripts/serve_qr.py",
     "preview:web": "python3 -m http.server 8085 --directory scripts",
+    "sim:flash": "python3 scripts/sync_to_emulator.py",
+    "sim:shot": "bash -c 'cd ../zeppos-simulator-mcp && DISPLAY=127.0.0.1:800 npx tsx scripts/shot.ts'",
     "test": "node --import ./test/register.mjs test/run.mjs"
   },
   "license": "MIT",
