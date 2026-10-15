@@ -12,6 +12,12 @@ export const widget = new Proxy(
 
 export const align = { LEFT: 'LEFT', RIGHT: 'RIGHT', CENTER_H: 'CENTER_H', TOP: 'TOP', BOTTOM: 'BOTTOM', CENTER_V: 'CENTER_V' }
 export const text_style = { NONE: 'NONE', WRAP: 'WRAP', ELLIPSIS: 'ELLIPSIS' }
+export const anim_status = {
+  START: 1,
+  PAUSE: 2,
+  RESUME: 3,
+  STOP: 4,
+}
 export const prop = new Proxy(
   {},
   {

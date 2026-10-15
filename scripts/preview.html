@@ -224,21 +224,20 @@
 
       <div class="section-title">Wybierz Ekran Aplikacji:</div>
       <div class="btn-group">
-        <button class="btn active" onclick="setScreen('index', this)">1. Lista Alarmów</button>
-        <button class="btn" onclick="setScreen('edit_settings', this)">2. Ustawienia Alarmu</button>
-        <button class="btn" onclick="setScreen('edit_time', this)">3. Wybór Godziny</button>
-        <button class="btn" onclick="setScreen('edit_captcha', this)">4. Menu CAPTCHA</button>
-        <button class="btn" onclick="setScreen('ring', this)">5. Dzwonek Alarmu</button>
-        <button class="btn" onclick="setScreen('zombie', this)">6. Zombie Walk</button>
+        <button class="btn active" onclick="setScreen('index', this)">1. Lista Budzików (Suwaki)</button>
+        <button class="btn" onclick="setScreen('edit_settings', this)">2. Ustawienia (Brak Back)</button>
+        <button class="btn" onclick="setScreen('edit_time', this)">3. Typ B: Digit Pad 3×4</button>
+        <button class="btn" onclick="setScreen('edit_radio', this)">4. Typ A: Selektor Radio</button>
+        <button class="btn" onclick="setScreen('zombie', this)">5. Captcha: Animacja Chodu</button>
+        <button class="btn" onclick="setScreen('ring', this)">6. Ekran Dzwonka</button>
       </div>
 
       <div class="section-title">Model i Rozdzielczość Zegarka:</div>
       <div class="btn-group">
-        <button class="btn active" onclick="setDevice('active2_square', this)">Active 2 Square (390×450)</button>
-        <button class="btn" onclick="setDevice('bip_max', this)">Bip Max (432×514)</button>
-        <button class="btn" onclick="setDevice('active2_round', this)">Active 2 Round (466×466)</button>
+        <button class="btn active" onclick="setDevice('active2_square', this)">Amazfit Active (390×450)</button>
+        <button class="btn" onclick="setDevice('balance_round', this)">Amazfit Balance (480×480 Okrągły)</button>
+        <button class="btn" onclick="setDevice('bip_max', this)">Amazfit Bip 5 (320×380)</button>
       </div>
-
       <div class="section-title">Diagnostyka Obcinania Obrazu:</div>
       <div class="btn-group">
         <button class="btn" id="btnOverlay" onclick="toggleClipOverlay()">Pokaż Obszar Obcięcia 432px</button>
@@ -257,12 +256,24 @@
     let showClipOverlay = false;
 
     // Device resolutions
+    if (window.location.hash) {
+      currentScreen = window.location.hash.slice(1);
+    }
     const DEVICES = {
-      active2_square: { w: 390, h: 450, r: '44px', label: 'Amazfit Active 2 (Square) • 390 × 450 px' },
-      bip_max: { w: 432, h: 514, r: '48px', label: 'Amazfit Bip Max (Square) • 432 × 514 px' },
-      active2_round: { w: 466, h: 466, r: '50%', label: 'Amazfit Active 2 (Round) • 466 × 466 px' }
+      active2_square: { w: 390, h: 450, r: '44px', label: 'Amazfit Active (Square) • 390 × 450 px' },
+      balance_round: { w: 480, h: 480, r: '50%', label: 'Amazfit Balance (Round) • 480 × 480 px' },
+      bip_max: { w: 320, h: 380, r: '36px', label: 'Amazfit Bip 5 (Compact) • 320 × 380 px' }
     };
 
+    let previewAlarms = [
+      { id: 1, time: '07:30', days: 'Mon Wed Fri · Smart', enabled: true },
+      { id: 2, time: '08:15', days: 'Every day', enabled: false },
+      { id: 3, time: '09:00', days: 'Sat Sun', enabled: true }
+    ];
+    let keypadHour = '07';
+    let keypadMin = '30';
+    let keypadField = 'hour';
+    let radioSelected = 20;
     function setDevice(deviceKey, btn) {
       currentDevice = deviceKey;
       const dev = DEVICES[deviceKey];
@@ -315,163 +326,204 @@
 
       if (currentScreen === 'index') {
         container.innerHTML = `
-          <!-- Title -->
-          <div class="zepp-widget" style="left:${px(24)}px; top:${px(20)}px; width:${px(384)}px; height:${px(50)}px; justify-content:flex-start;">
-            <span style="font-size:${px(34)}px; font-weight:bold; color:#ffffff;">Smart Alarm</span>
+          <!-- Title Bar -->
+          <div class="zepp-widget" style="left:${px(16)}px; top:${px(16)}px; width:${px(196)}px; height:${px(44)}px; justify-content:flex-start;">
+            <span style="font-size:${px(28)}px; font-weight:bold; color:#ffffff;">Smart Alarm</span>
           </div>
+          <button class="zepp-btn" style="position:absolute; right:${px(16)}px; top:${px(16)}px; width:${px(150)}px; height:${px(40)}px; border-radius:${px(20)}px; background:#1c1c1e; color:#3ddc97; font-size:${px(16)}px;">⚙ Dev Menu</button>
+
+          <!-- Alarm List with Native Switches -->
+          <div style="position:absolute; left:${px(16)}px; top:${px(76)}px; width:${px(400)}px; display:flex; flex-direction:column; gap:${px(12)}px;">
+            ${previewAlarms.map((a, i) => `
+              <div style="position:relative; width:${px(396)}px; height:${px(84)}px; border-radius:${px(20)}px; background:${a.enabled ? '#2c2c2e' : '#1c1c1e'}; display:flex; align-items:center; padding:0 ${px(20)}px; box-sizing:border-box; cursor:pointer;" onclick="setScreen('edit_settings')">
+                <div style="flex:1;">
+                  <div style="font-size:${px(36)}px; font-weight:bold; color:${a.enabled ? '#ffffff' : '#8e8e93'};">${a.time}</div>
+                  <div style="font-size:${px(20)}px; color:#8e8e93; margin-top:${px(2)}px;">${a.days}</div>
+                </div>
+                <!-- SLIDE_SWITCH -->
+                <div onclick="event.stopPropagation(); previewAlarms[${i}].enabled = !previewAlarms[${i}].enabled; render();" style="width:${px(68)}px; height:${px(40)}px; border-radius:${px(20)}px; background:${a.enabled ? '#3ddc97' : '#3a3a3c'}; position:relative; cursor:pointer; transition:background 0.2s;">
+                  <div style="position:absolute; top:${px(4)}px; left:${a.enabled ? px(32) : px(4)}px; width:${px(32)}px; height:${px(32)}px; border-radius:50%; background:#ffffff; transition:left 0.2s; box-shadow:0 2px 4px rgba(0,0,0,0.4);"></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
           <!-- FAB (+) -->
-          <button class="zepp-btn" style="position:absolute; left:${px(296)}px; top:${px(360)}px; width:${px(88)}px; height:${px(88)}px; border-radius:${px(44)}px; background:#3ddc97; color:#000; font-size:${px(48)}px; display:flex; align-items:center; justify-content:center;">+</button>
-          <!-- Row 1 -->
-          <button class="zepp-btn" style="position:absolute; left:${px(16)}px; top:${px(84)}px; width:${px(400)}px; height:${px(68)}px; border-radius:${px(16)}px; background:#2c2c2e; color:#fff; font-size:${px(24)}px; padding:0 ${px(16)}px; text-align:left;">
-            07:30 &nbsp; Mon Wed Fri · Smart
-          </button>
-          <!-- Row 2 -->
-          <button class="zepp-btn" style="position:absolute; left:${px(16)}px; top:${px(162)}px; width:${px(400)}px; height:${px(68)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#8e8e93; font-size:${px(24)}px; padding:0 ${px(16)}px; text-align:left;">
-            08:15 &nbsp; Once (off)
-          </button>
+          <button class="zepp-btn" onclick="setScreen('edit_settings')" style="position:absolute; right:${px(24)}px; bottom:${px(24)}px; width:${px(76)}px; height:${px(76)}px; border-radius:50%; background:#3ddc97; color:#000; font-size:${px(44)}px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.5);">+</button>
         `;
       } else if (currentScreen === 'edit_settings') {
         container.innerHTML = `
-          <!-- Title -->
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(10)}px; width:${px(400)}px; height:${px(32)}px;">
-            <span style="font-size:${px(24)}px; color:#8e8e93;">Edit Alarm</span>
+          <!-- Zepp OS Title Bar (NO < Back button!) -->
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(14)}px; width:${px(392)}px; height:${px(44)}px; justify-content:space-between;">
+            <span style="font-size:${px(26)}px; color:#8e8e93; font-weight:600;">Edit Alarm</span>
+            <span style="font-size:${px(24)}px; color:#8e8e93;">10:45</span>
           </div>
+
           <!-- Time Button -->
-          <button class="zepp-btn" style="position:absolute; left:${px(16)}px; top:${px(46)}px; width:${px(400)}px; height:${px(68)}px; border-radius:${px(18)}px; background:#2c2c2e; color:#3ddc97; font-size:${px(44)}px;">
+          <button class="zepp-btn" onclick="setScreen('edit_time')" style="position:absolute; left:${px(18)}px; top:${px(68)}px; width:${px(396)}px; height:${px(84)}px; border-radius:${px(20)}px; background:#2c2c2e; color:#ffffff; font-size:${px(52)}px; font-weight:bold; letter-spacing:1px;">
             07:30
           </button>
-          <!-- Days toggle -->
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(122)}px; width:${px(400)}px; height:${px(44)}px; gap:${px(6)}px;">
-            ${['M','T','W','T','F','S','S'].map((d, i) => `
-              <button class="zepp-btn" style="width:${px(50)}px; height:${px(44)}px; border-radius:${px(12)}px; background:${(i===0||i===2||i===4)?'#3ddc97':'#1c1c1e'}; color:${(i===0||i===2||i===4)?'#000':'#fff'}; font-size:${px(20)}px;">${d}</button>
-            `).join('')}
-          </div>
-          <!-- CAPTCHA button -->
-          <button class="zepp-btn" style="position:absolute; left:${px(16)}px; top:${px(250)}px; width:${px(400)}px; height:${px(44)}px; border-radius:${px(14)}px; background:#1c1c1e; color:#fff; font-size:${px(20)}px;">
-            CAPTCHA: Zombie Walk (30 st, 3:00)
-          </button>
-          <!-- Save -->
-          <button class="zepp-btn" style="position:absolute; left:${px(16)}px; top:${px(304)}px; width:${px(400)}px; height:${px(50)}px; border-radius:${px(16)}px; background:#3ddc97; color:#000; font-size:${px(26)}px;">
+
+          <!-- Save button -->
+          <button class="zepp-btn" onclick="setScreen('index')" style="position:absolute; left:${px(18)}px; top:${px(162)}px; width:${px(396)}px; height:${px(56)}px; border-radius:${px(18)}px; background:#3ddc97; color:#000000; font-size:${px(26)}px; font-weight:bold;">
             Save
           </button>
-          <!-- Delete -->
-          <button class="zepp-btn" style="position:absolute; left:${px(16)}px; top:${px(362)}px; width:${px(400)}px; height:${px(46)}px; border-radius:${px(16)}px; background:#ef5350; color:#fff; font-size:${px(22)}px;">
-            Delete Alarm
+
+          <!-- Alarm Enabled Row with Switch -->
+          <div style="position:absolute; left:${px(18)}px; top:${px(230)}px; width:${px(396)}px; height:${px(50)}px; display:flex; align-items:center; justify-content:space-between;">
+            <span style="font-size:${px(26)}px; color:#ffffff;">Alarm enabled</span>
+            <div style="width:${px(68)}px; height:${px(40)}px; border-radius:${px(20)}px; background:#3ddc97; position:relative;">
+              <div style="position:absolute; top:${px(4)}px; left:${px(32)}px; width:${px(32)}px; height:${px(32)}px; border-radius:50%; background:#ffffff;"></div>
+            </div>
+          </div>
+
+          <!-- Days toggle -->
+          <div style="position:absolute; left:${px(18)}px; top:${px(290)}px; width:${px(396)}px; display:flex; justify-content:space-between;">
+            ${['M','T','W','T','F','S','S'].map((d, i) => `
+              <button class="zepp-btn" style="width:${px(48)}px; height:${px(48)}px; border-radius:${px(14)}px; background:${(i===0||i===2||i===4)?'#3ddc97':'#1c1c1e'}; color:${(i===0||i===2||i===4)?'#000':'#fff'}; font-size:${px(22)}px; font-weight:bold;">${d}</button>
+            `).join('')}
+          </div>
+
+          <!-- Submenu Rows -->
+          <button class="zepp-btn" onclick="setScreen('edit_radio')" style="position:absolute; left:${px(18)}px; top:${px(350)}px; width:${px(396)}px; height:${px(56)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#ffffff; font-size:${px(22)}px; padding:0 ${px(16)}px; text-align:left;">
+            Wake Mode: Smart (20m) &nbsp; ›
           </button>
         `;
       } else if (currentScreen === 'edit_time') {
         container.innerHTML = `
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(14)}px; width:${px(400)}px; height:${px(36)}px;">
-            <span style="font-size:${px(26)}px; color:#8e8e93;">Set Time</span>
+          <!-- Zepp OS Title Bar -->
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(14)}px; width:${px(392)}px; height:${px(44)}px; justify-content:space-between;">
+            <span style="font-size:${px(26)}px; color:#8e8e93; font-weight:600;">Set Time</span>
+            <span style="font-size:${px(24)}px; color:#8e8e93;">10:45</span>
           </div>
-          <!-- Hour + -->
-          <button class="zepp-btn" style="position:absolute; left:${px(46)}px; top:${px(56)}px; width:${px(140)}px; height:${px(56)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(34)}px;">+</button>
-          <!-- Minute + -->
-          <button class="zepp-btn" style="position:absolute; left:${px(246)}px; top:${px(56)}px; width:${px(140)}px; height:${px(56)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(34)}px;">+</button>
-          <!-- Hour Display -->
-          <div class="zepp-widget" style="left:${px(46)}px; top:${px(120)}px; width:${px(140)}px; height:${px(80)}px; border-radius:${px(16)}px; background:#2c2c2e;">
-            <span style="font-size:${px(52)}px; color:#fff;">07</span>
+
+          <!-- Digital Display [HH] : [MM] -->
+          <div style="position:absolute; left:${px(18)}px; top:${px(64)}px; width:${px(396)}px; display:flex; align-items:center; justify-content:center; gap:${px(12)}px;">
+            <div onclick="keypadField='hour'; render();" style="width:${px(130)}px; height:${px(72)}px; border-radius:${px(18)}px; background:${keypadField==='hour'?'#1f6b4c':'#2c2c2e'}; border:2px solid ${keypadField==='hour'?'#3ddc97':'transparent'}; display:flex; align-items:center; justify-content:center; font-size:${px(52)}px; font-weight:bold; color:#fff; cursor:pointer;">
+              ${keypadHour}
+            </div>
+            <div style="font-size:${px(48)}px; font-weight:bold; color:#3ddc97;">:</div>
+            <div onclick="keypadField='minute'; render();" style="width:${px(130)}px; height:${px(72)}px; border-radius:${px(18)}px; background:${keypadField==='minute'?'#1f6b4c':'#2c2c2e'}; border:2px solid ${keypadField==='minute'?'#3ddc97':'transparent'}; display:flex; align-items:center; justify-content:center; font-size:${px(52)}px; font-weight:bold; color:#fff; cursor:pointer;">
+              ${keypadMin}
+            </div>
           </div>
-          <!-- Colon -->
-          <div class="zepp-widget" style="left:${px(196)}px; top:${px(120)}px; width:${px(40)}px; height:${px(80)}px;">
-            <span style="font-size:${px(48)}px; color:#3ddc97;">:</span>
-          </div>
-          <!-- Minute Display -->
-          <div class="zepp-widget" style="left:${px(246)}px; top:${px(120)}px; width:${px(140)}px; height:${px(80)}px; border-radius:${px(16)}px; background:#2c2c2e;">
-            <span style="font-size:${px(52)}px; color:#fff;">30</span>
-          </div>
-          <!-- Hour - -->
-          <button class="zepp-btn" style="position:absolute; left:${px(46)}px; top:${px(208)}px; width:${px(140)}px; height:${px(56)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(34)}px;">-</button>
-          <!-- Minute - -->
-          <button class="zepp-btn" style="position:absolute; left:${px(246)}px; top:${px(208)}px; width:${px(140)}px; height:${px(56)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(34)}px;">-</button>
+
           <!-- Presets -->
-          <div class="zepp-widget" style="left:${px(22)}px; top:${px(274)}px; width:${px(388)}px; height:${px(44)}px; gap:${px(10)}px;">
-            <button class="zepp-btn" style="width:${px(88)}px; height:${px(44)}px; border-radius:${px(12)}px; background:#1c1c1e; color:#fff;">:00</button>
-            <button class="zepp-btn" style="width:${px(88)}px; height:${px(44)}px; border-radius:${px(12)}px; background:#1c1c1e; color:#fff;">:15</button>
-            <button class="zepp-btn" style="width:${px(88)}px; height:${px(44)}px; border-radius:${px(12)}px; background:#3ddc97; color:#000;">:30</button>
-            <button class="zepp-btn" style="width:${px(88)}px; height:${px(44)}px; border-radius:${px(12)}px; background:#1c1c1e; color:#fff;">:45</button>
+          <div style="position:absolute; left:${px(18)}px; top:${px(146)}px; width:${px(396)}px; display:flex; justify-content:space-between;">
+            ${[':00', ':15', ':30', ':45'].map(p => `
+              <button class="zepp-btn" onclick="keypadMin='${p.slice(1)}'; render();" style="width:${px(90)}px; height:${px(40)}px; border-radius:${px(12)}px; background:#1c1c1e; color:#8e8e93; font-size:${px(20)}px; font-weight:bold;">${p}</button>
+            `).join('')}
           </div>
-          <!-- Confirm & Cancel -->
-          <button class="zepp-btn" style="position:absolute; left:${px(40)}px; top:${px(332)}px; width:${px(160)}px; height:${px(54)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(22)}px;">Cancel</button>
-          <button class="zepp-btn" style="position:absolute; left:${px(232)}px; top:${px(332)}px; width:${px(160)}px; height:${px(54)}px; border-radius:${px(16)}px; background:#3ddc97; color:#000; font-size:${px(22)}px;">Confirm</button>
+
+          <!-- Typ B: Unified Digit Pad 3x4 -->
+          <div style="position:absolute; left:${px(28)}px; top:${px(196)}px; width:${px(376)}px; display:grid; grid-template-columns:repeat(3, 1fr); gap:${px(8)}px;">
+            ${['1','2','3','4','5','6','7','8','9','C','0','OK'].map(k => `
+              <button class="zepp-btn" onclick="
+                if ('${k}' === 'OK') { setScreen('edit_settings'); }
+                else if ('${k}' === 'C') { if(keypadField==='hour') keypadHour='00'; else keypadMin='00'; render(); }
+                else {
+                  if (keypadField==='hour') { keypadHour = (parseInt(keypadHour)*10 + parseInt('${k}')) % 100; if(keypadHour>23) keypadHour='0'+'${k}'; else keypadHour = String(keypadHour).padStart(2,'0'); if(parseInt(keypadHour)>=3) keypadField='minute'; }
+                  else { keypadMin = (parseInt(keypadMin)*10 + parseInt('${k}')) % 100; if(keypadMin>59) keypadMin='0'+'${k}'; else keypadMin = String(keypadMin).padStart(2,'0'); }
+                  render();
+                }
+              " style="height:${px(46)}px; border-radius:${px(14)}px; background:${k==='OK'?'#3ddc97':'#2c2c2e'}; color:${k==='OK'?'#000':'#fff'}; font-size:${px(24)}px; font-weight:bold;">${k}</button>
+            `).join('')}
+          </div>
         `;
-      } else if (currentScreen === 'edit_captcha') {
+      } else if (currentScreen === 'edit_radio') {
         container.innerHTML = `
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(10)}px; width:${px(400)}px; height:${px(32)}px;">
-            <span style="font-size:${px(24)}px; color:#8e8e93;">CAPTCHA Menu</span>
+          <!-- Zepp OS Title Bar -->
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(14)}px; width:${px(392)}px; height:${px(44)}px; justify-content:space-between;">
+            <span style="font-size:${px(26)}px; color:#8e8e93; font-weight:600;">Wake Mode</span>
+            <span style="font-size:${px(24)}px; color:#8e8e93;">10:45</span>
           </div>
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(48)}px; width:${px(400)}px; height:${px(44)}px; gap:${px(10)}px;">
-            <button class="zepp-btn" style="width:${px(195)}px; height:${px(44)}px; border-radius:${px(14)}px; background:#1c1c1e; color:#8e8e93;">None</button>
-            <button class="zepp-btn" style="width:${px(195)}px; height:${px(44)}px; border-radius:${px(14)}px; background:#3ddc97; color:#000;">Zombie Walk</button>
+
+          <!-- Toggle Switch Row -->
+          <div style="position:absolute; left:${px(18)}px; top:${px(68)}px; width:${px(396)}px; height:${px(50)}px; display:flex; align-items:center; justify-content:space-between;">
+            <span style="font-size:${px(26)}px; color:#ffffff;">Smart Wake</span>
+            <div style="width:${px(68)}px; height:${px(40)}px; border-radius:${px(20)}px; background:#3ddc97; position:relative;">
+              <div style="position:absolute; top:${px(4)}px; left:${px(32)}px; width:${px(32)}px; height:${px(32)}px; border-radius:50%; background:#ffffff;"></div>
+            </div>
           </div>
-          <!-- Steps controls -->
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(110)}px; width:${px(400)}px; height:${px(28)}px; justify-content:flex-start;">
-            <span style="font-size:${px(20)}px; color:#8e8e93;">Steps to dismiss:</span>
+
+          <div style="position:absolute; left:${px(18)}px; top:${px(126)}px; font-size:${px(20)}px; color:#8e8e93;">Wake window:</div>
+
+          <!-- Typ A: Discrete Preset Picker (Radio List) -->
+          <div style="position:absolute; left:${px(18)}px; top:${px(156)}px; width:${px(396)}px; display:flex; flex-direction:column; gap:${px(10)}px;">
+            ${[10, 20, 30].map(val => `
+              <div onclick="radioSelected=${val}; render();" style="width:100%; height:${px(60)}px; border-radius:${px(16)}px; background:${radioSelected===val ? '#2c2c2e' : '#1c1c1e'}; display:flex; align-items:center; padding:0 ${px(16)}px; box-sizing:border-box; cursor:pointer;">
+                <!-- Radio Circle -->
+                <div style="width:${px(24)}px; height:${px(24)}px; border-radius:50%; border:2px solid ${radioSelected===val ? '#0986D4' : '#3a3a3c'}; background:${radioSelected===val ? '#0986D4' : 'transparent'}; display:flex; align-items:center; justify-content:center; margin-right:${px(16)}px;">
+                  ${radioSelected===val ? `<div style="width:${px(10)}px; height:${px(10)}px; border-radius:50%; background:#ffffff;"></div>` : ''}
+                </div>
+                <span style="font-size:${px(26)}px; font-weight:600; color:${radioSelected===val ? '#ffffff' : '#8e8e93'};">${val} min</span>
+              </div>
+            `).join('')}
           </div>
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(142)}px; width:${px(400)}px; height:${px(52)}px; justify-content:space-between;">
-            <button class="zepp-btn" style="width:${px(110)}px; height:${px(52)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(24)}px;">-5</button>
-            <span style="font-size:${px(26)}px; color:#3ddc97; font-weight:bold;">30 steps</span>
-            <button class="zepp-btn" style="width:${px(110)}px; height:${px(52)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(24)}px;">+5</button>
-          </div>
-          <!-- Timeout controls -->
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(204)}px; width:${px(400)}px; height:${px(28)}px; justify-content:flex-start;">
-            <span style="font-size:${px(20)}px; color:#8e8e93;">Timeout (resumes alarm):</span>
-          </div>
-          <div class="zepp-widget" style="left:${px(16)}px; top:${px(236)}px; width:${px(400)}px; height:${px(52)}px; justify-content:space-between;">
-            <button class="zepp-btn" style="width:${px(110)}px; height:${px(52)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(22)}px;">-30s</button>
-            <span style="font-size:${px(26)}px; color:#fff;">3:00 min</span>
-            <button class="zepp-btn" style="width:${px(110)}px; height:${px(52)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#fff; font-size:${px(22)}px;">+30s</button>
-          </div>
-          <!-- Done -->
-          <button class="zepp-btn" style="position:absolute; left:${px(16)}px; top:${px(380)}px; width:${px(400)}px; height:${px(48)}px; border-radius:${px(16)}px; background:#3ddc97; color:#000; font-size:${px(24)}px;">Done</button>
-        `;
-      } else if (currentScreen === 'ring') {
-        container.innerHTML = `
-          <!-- Large Clock -->
-          <div class="zepp-widget" style="left:${px(20)}px; top:${px(120)}px; width:${px(392)}px; height:${px(100)}px;">
-            <span style="font-size:${px(80)}px; font-weight:700; color:#fff; letter-spacing:-1px;">07:30</span>
-          </div>
-          <!-- Message -->
-          <div class="zepp-widget" style="left:${px(20)}px; top:${px(230)}px; width:${px(392)}px; height:${px(65)}px;">
-            <span style="font-size:${px(28)}px; color:#3ddc97;">Wake up!</span>
-          </div>
-          <!-- Snooze 9m -->
-          <button class="zepp-btn" style="position:absolute; left:${px(40)}px; top:${px(340)}px; width:${px(160)}px; height:${px(80)}px; border-radius:${px(20)}px; background:#2c2c2e; color:#fff; font-size:${px(22)}px;">
-            Snooze 9m
-          </button>
-          <!-- Dismiss -->
-          <button class="zepp-btn" style="position:absolute; left:${px(232)}px; top:${px(340)}px; width:${px(160)}px; height:${px(80)}px; border-radius:${px(20)}px; background:#3ddc97; color:#000; font-size:${px(26)}px;">
-            Dismiss
+
+          <!-- Done Button -->
+          <button class="zepp-btn" onclick="setScreen('edit_settings')" style="position:absolute; left:${px(18)}px; bottom:${px(24)}px; width:${px(396)}px; height:${px(56)}px; border-radius:${px(18)}px; background:#3ddc97; color:#000000; font-size:${px(26)}px; font-weight:bold;">
+            Done
           </button>
         `;
       } else if (currentScreen === 'zombie') {
         container.innerHTML = `
           <!-- Header -->
-          <div class="zepp-widget" style="left:${px(20)}px; top:${px(24)}px; width:${px(392)}px; height:${px(40)}px;">
-            <span style="font-size:${px(30)}px; font-weight:bold; color:#3ddc97;">ZOMBIE WALK</span>
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(24)}px; width:${px(392)}px; height:${px(36)}px;">
+            <span style="font-size:${px(28)}px; font-weight:bold; color:#3ddc97;">ZOMBIE WALK</span>
           </div>
-          <div class="zepp-widget" style="left:${px(20)}px; top:${px(68)}px; width:${px(392)}px; height:${px(30)}px;">
-            <span style="font-size:${px(22)}px; color:#8e8e93;">Walk to turn off alarm</span>
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(64)}px; width:${px(392)}px; height:${px(24)}px;">
+            <span style="font-size:${px(20)}px; color:#8e8e93;">Walk to turn off alarm</span>
           </div>
+
+          <!-- Animated Walking Character (Krok 5 Preview) -->
+          <div style="position:absolute; left:${px(175)}px; top:${px(94)}px; width:${px(80)}px; height:${px(80)}px; display:flex; align-items:center; justify-content:center;">
+            <img src="assets/anim/walk_0.png" id="walkFrameImg" style="width:${px(72)}px; height:${px(72)}px;" />
+          </div>
+
           <!-- Counter -->
-          <div class="zepp-widget" style="left:${px(20)}px; top:${px(114)}px; width:${px(392)}px; height:${px(84)}px;">
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(180)}px; width:${px(392)}px; height:${px(70)}px;">
             <span style="font-size:${px(64)}px; font-weight:bold; color:#fff;">12 / 30</span>
           </div>
-          <div class="zepp-widget" style="left:${px(20)}px; top:${px(196)}px; width:${px(392)}px; height:${px(28)}px;">
-            <span style="font-size:${px(20)}px; color:#8e8e93;">steps walked</span>
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(250)}px; width:${px(392)}px; height:${px(24)}px;">
+            <span style="font-size:${px(18)}px; color:#8e8e93;">steps walked</span>
           </div>
+
           <!-- Progress Bar -->
-          <div style="position:absolute; left:${px(40)}px; top:${px(236)}px; width:${px(352)}px; height:${px(16)}px; border-radius:${px(8)}px; background:#2c2c2e;">
+          <div style="position:absolute; left:${px(40)}px; top:${px(280)}px; width:${px(352)}px; height:${px(16)}px; border-radius:${px(8)}px; background:#2c2c2e;">
             <div style="width:40%; height:100%; border-radius:${px(8)}px; background:#3ddc97;"></div>
           </div>
+
           <!-- Countdown -->
-          <div class="zepp-widget" style="left:${px(20)}px; top:${px(270)}px; width:${px(392)}px; height:${px(36)}px;">
-            <span style="font-size:${px(22)}px; color:#8e8e93;">Alarm resumes in 2:48</span>
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(308)}px; width:${px(392)}px; height:${px(32)}px;">
+            <span style="font-size:${px(20)}px; color:#8e8e93;">Alarm resumes in 2:48</span>
           </div>
+
           <!-- Snooze -->
-          <button class="zepp-btn" style="position:absolute; left:${px(116)}px; top:${px(330)}px; width:${px(200)}px; height:${px(64)}px; border-radius:${px(20)}px; background:#1c1c1e; color:#fff; font-size:${px(22)}px; border:1px solid #3a3a3c;">
+          <button class="zepp-btn" style="position:absolute; left:${px(116)}px; top:${px(354)}px; width:${px(200)}px; height:${px(58)}px; border-radius:${px(18)}px; background:#1c1c1e; color:#fff; font-size:${px(20)}px; border:1px solid #3a3a3c;">
             Snooze 9m
           </button>
+        `;
+
+        // Animate walk frames
+        let frameIdx = 0;
+        if (window._walkTimer) clearInterval(window._walkTimer);
+        window._walkTimer = setInterval(() => {
+          const el = document.getElementById('walkFrameImg');
+          if (!el) { clearInterval(window._walkTimer); return; }
+          frameIdx = (frameIdx + 1) % 4;
+          el.src = 'assets/anim/walk_' + frameIdx + '.png';
+        }, 250);
+      } else if (currentScreen === 'ring') {
+        container.innerHTML = `
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(110)}px; width:${px(392)}px; height:${px(100)}px;">
+            <span style="font-size:${px(80)}px; font-weight:700; color:#fff; letter-spacing:-1px;">07:30</span>
+          </div>
+          <div class="zepp-widget" style="left:${px(20)}px; top:${px(220)}px; width:${px(392)}px; height:${px(50)}px;">
+            <span style="font-size:${px(28)}px; color:#3ddc97; font-weight:bold;">Wake up!</span>
+          </div>
+          <button class="zepp-btn" style="position:absolute; left:${px(36)}px; top:${px(330)}px; width:${px(170)}px; height:${px(72)}px; border-radius:${px(20)}px; background:#2c2c2e; color:#fff; font-size:${px(22)}px;">Snooze 9m</button>
+          <button class="zepp-btn" style="position:absolute; right:${px(36)}px; top:${px(330)}px; width:${px(170)}px; height:${px(72)}px; border-radius:${px(20)}px; background:#3ddc97; color:#000; font-size:${px(24)}px; font-weight:bold;">Dismiss</button>
         `;
       }
     }
