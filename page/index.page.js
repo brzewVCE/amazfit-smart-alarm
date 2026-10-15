@@ -6,10 +6,7 @@ import { getAlarms, upsertAlarm, scheduleAlarm, cancelNative, APP_VERSION } from
 import { COLOR, formatTime, daysSummary, WidgetTracker, isRoundScreen, getCenteredBounds, centerX, getDevice, DESIGN_WIDTH } from '../ui'
 
 const ROW_GAP = 12
-const LIST_TOP = 76
 const CARD_HEIGHT = 84
-const CARD_WIDTH_ROUND = 340
-const CARD_WIDTH_RECT = 396
 const BOTTOM_SPACER_HEIGHT = 120
 
 function enableFreeScroll() {
@@ -97,60 +94,6 @@ Page({
     const deviceWidth = device.width || DESIGN_WIDTH
     const deviceHeight = device.height || 450
 
-    // Header Title
-    if (isRound) {
-      this.track(
-        createWidget(widget.TEXT, {
-          x: px(centerX(260, deviceWidth)),
-          y: px(40),
-          w: px(260),
-          h: px(38),
-          text: 'Smart Alarm',
-          text_size: px(28),
-          color: COLOR.text,
-          align_h: align.CENTER_H,
-          align_v: align.CENTER_V,
-        })
-      )
-    } else {
-      this.track(
-        createWidget(widget.TEXT, {
-          x: px(16),
-          y: px(68),
-          w: px(deviceWidth - 180),
-          h: px(40),
-          text: 'Smart Alarm',
-          text_size: px(28),
-          color: COLOR.text,
-          align_h: align.LEFT,
-          align_v: align.CENTER_V,
-          text_style: text_style.NONE,
-        })
-      )
-    }
-
-    // Dev Menu entry button in header
-    const devBtnW = isRound ? 160 : 144
-    const devBtnH = 38
-    const devBtnX = isRound ? centerX(devBtnW, deviceWidth) : (deviceWidth - devBtnW - 16)
-    const devBtnY = isRound ? 82 : 68
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(devBtnX),
-        y: px(devBtnY),
-        w: px(devBtnW),
-        h: px(devBtnH),
-        radius: px(19),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: '⚙ Dev Menu',
-        text_size: px(18),
-        color: COLOR.primary,
-        click_func: () => {
-          push({ url: 'page/diag.page' })
-        },
-      })
-    )
 
     // Floating Action Button (+) in bottom right
     const fabSize = 76
@@ -179,7 +122,7 @@ Page({
       .sort((firstAlarm, secondAlarm) => firstAlarm.hour * 60 + firstAlarm.minute - (secondAlarm.hour * 60 + secondAlarm.minute))
 
     if (alarms.length === 0) {
-      const emptyY = isRound ? 136 : 130
+      const emptyY = isRound ? 120 : 100
       const emptyBounds = getCenteredBounds(emptyY, 80, isRound ? 340 : (deviceWidth - 32))
       this.track(
         createWidget(widget.TEXT, {
@@ -218,10 +161,10 @@ Page({
       return
     }
 
-    const listTop = isRound ? 136 : 120
+    const listTop = isRound ? 84 : 72
     let currentY = listTop
 
-    alarms.forEach((alarm) => {
+    alarms.forEach((alarm, alarmIndex) => {
       const cardBounds = getCenteredBounds(
         currentY,
         CARD_HEIGHT,
@@ -229,11 +172,13 @@ Page({
       )
       const cardX = cardBounds.x
       const cardWidth = cardBounds.w
-      const subtitle = alarm.smart
-        ? `${daysSummary(alarm.days)} · Smart`
-        : daysSummary(alarm.days)
+      const isEvenRowIndex = alarmIndex % 2 === 0
+      const alarmCardNormalColor = alarm.enabled
+        ? (isEvenRowIndex ? 0x2c2c34 : 0x222228)
+        : (isEvenRowIndex ? 0x1c1c20 : 0x141418)
+      const alarmCardPressColor = 0x3a3a44
 
-      // Full Card Button spanning entire card width
+      // Full Card Button background spanning entire card width
       this.track(
         createWidget(widget.BUTTON, {
           x: px(cardX),
@@ -241,18 +186,50 @@ Page({
           w: px(cardWidth),
           h: px(CARD_HEIGHT),
           radius: px(20),
-          normal_color: alarm.enabled ? COLOR.surfaceAlt : COLOR.surface,
-          press_color: COLOR.border,
-          text: `${formatTime(alarm.hour, alarm.minute)}   ${subtitle}`,
-          text_size: px(26),
-          color: alarm.enabled ? COLOR.text : COLOR.textDim,
-          align_h: align.LEFT,
+          normal_color: alarmCardNormalColor,
+          press_color: alarmCardPressColor,
+          text: '',
           click_func: () => {
             push({ url: 'page/edit.page', params: `id=${alarm.id}` })
           },
         })
       )
 
+      // Alarm Time Display (Line 1, large bold)
+      const alarmTimeText = formatTime(alarm.hour, alarm.minute)
+      this.track(
+        createWidget(widget.TEXT, {
+          x: px(cardX + 18),
+          y: px(currentY + 12),
+          w: px(cardWidth - 110),
+          h: px(38),
+          text: alarmTimeText,
+          text_size: px(36),
+          color: alarm.enabled ? COLOR.text : COLOR.textDim,
+          align_h: align.LEFT,
+          align_v: align.CENTER_V,
+          text_style: text_style.NONE,
+        })
+      )
+
+      // Alarm Subtitle Display (Line 2, smaller days/smart summary)
+      const alarmSubtitleText = alarm.smart
+        ? `${daysSummary(alarm.days)} · Smart`
+        : daysSummary(alarm.days)
+      this.track(
+        createWidget(widget.TEXT, {
+          x: px(cardX + 18),
+          y: px(currentY + 50),
+          w: px(cardWidth - 110),
+          h: px(24),
+          text: alarmSubtitleText,
+          text_size: px(18),
+          color: COLOR.textDim,
+          align_h: align.LEFT,
+          align_v: align.CENTER_V,
+          text_style: text_style.NONE,
+        })
+      )
 
       // Vector Toggle Switch pill background
       const switchW = 64

@@ -285,7 +285,7 @@ console.log('\n4. page/index.page.js: non-empty state')
 {
   uiMock.__mock.reset()
   indexPage.build()
-  const row = uiMock.__mock.created.find((w) => w._type === 'WIDGET_BUTTON' && String(w._opts.text).startsWith('07:30'))
+  const row = uiMock.__mock.created.find((w) => (w._type === 'WIDGET_BUTTON' || w._type === 'WIDGET_TEXT') && String(w._opts.text).startsWith('07:30'))
   ok(row !== undefined, 'the saved alarm shows up as a row in the list')
 
   const switchWidget = uiMock.__mock.created.find((w) => w._type === 'WIDGET_SLIDE_SWITCH')
@@ -813,21 +813,20 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   appDef.onCreate(null)
   ok(alarmMock.__mock.active.size > 0, 'app.js onCreate automatically reconciles and re-arms missing native timers')
 
-  // Dev Menu button and version badge on index page
+  // Dev Menu footer badge on index page (header button removed)
   uiMock.__mock.reset()
+  routerMock.__mock.reset()
   indexPage.build()
-  const devBtn = byText('⚙ Dev Menu')
-  ok(devBtn !== undefined, 'index.page.js displays ⚙ Dev Menu button in header')
-  devBtn._opts.click_func()
+  ok(byText('⚙ Dev Menu') === undefined, 'header ⚙ Dev Menu button is removed')
+  const verBadge = byText(`v${APP_VERSION} · Dev Menu`)
+  ok(verBadge !== undefined, 'index.page.js displays clickable version footer badge')
+  verBadge._opts.click_func()
   ok(
     routerMock.__mock.calls.some(
       (c) => c.fn === 'push' && c.opts && c.opts.url === 'page/diag.page'
     ),
-    '⚙ Dev Menu button navigates to page/diag.page'
+    'version footer badge navigates to page/diag.page'
   )
-
-  const verBadge = byText(`v${APP_VERSION} · Dev Menu`)
-  ok(verBadge !== undefined, 'index.page.js displays clickable version footer badge')
 }
 
 console.log('\n14. Bugfix Verification: Smart Wake Disarm, Reconcile Guard & No Double-Ring')
