@@ -116,9 +116,9 @@ Page({
       this.track(
         createWidget(widget.TEXT, {
           x: px(16),
-          y: px(16),
-          w: px(deviceWidth - 170),
-          h: px(44),
+          y: px(68),
+          w: px(deviceWidth - 180),
+          h: px(40),
           text: 'Smart Alarm',
           text_size: px(28),
           color: COLOR.text,
@@ -133,7 +133,7 @@ Page({
     const devBtnW = isRound ? 160 : 144
     const devBtnH = 38
     const devBtnX = isRound ? centerX(devBtnW, deviceWidth) : (deviceWidth - devBtnW - 16)
-    const devBtnY = isRound ? 82 : 16
+    const devBtnY = isRound ? 82 : 68
     this.track(
       createWidget(widget.BUTTON, {
         x: px(devBtnX),
@@ -152,10 +152,10 @@ Page({
       })
     )
 
-    // Floating Action Button (+) in bottom
-    const fabSize = isRound ? 76 : 80
+    // Floating Action Button (+) in bottom right
+    const fabSize = 76
     const fabX = isRound ? centerX(fabSize, deviceWidth) : (deviceWidth - fabSize - 20)
-    const fabY = isRound ? (deviceHeight - fabSize - 40) : (deviceHeight - fabSize - 20)
+    const fabY = isRound ? (deviceHeight - fabSize - 36) : (deviceHeight - fabSize - 20)
     this.track(
       createWidget(widget.BUTTON, {
         x: px(fabX),
@@ -167,30 +167,9 @@ Page({
         press_color: COLOR.primaryDim,
         text: '+',
         text_size: px(44),
+        color: COLOR.background,
         click_func: () => {
           push({ url: 'page/edit.page', params: 'id=0' })
-        },
-      })
-    )
-
-    // Version & Dev badge at bottom
-    const badgeW = isRound ? 220 : (fabX - 28)
-    const badgeX = isRound ? centerX(badgeW, deviceWidth) : 16
-    const badgeY = isRound ? (fabY - 44) : (deviceHeight - 48)
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(badgeX),
-        y: px(badgeY),
-        w: px(badgeW),
-        h: px(36),
-        radius: px(18),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: `v${APP_VERSION} · Dev Menu`,
-        text_size: px(16),
-        color: COLOR.textDim,
-        click_func: () => {
-          push({ url: 'page/diag.page' })
         },
       })
     )
@@ -239,7 +218,7 @@ Page({
       return
     }
 
-    const listTop = isRound ? 136 : 76
+    const listTop = isRound ? 136 : 120
     let currentY = listTop
 
     alarms.forEach((alarm) => {
@@ -254,24 +233,12 @@ Page({
         ? `${daysSummary(alarm.days)} · Smart`
         : daysSummary(alarm.days)
 
-      // Full Card Background
-      this.track(
-        createWidget(widget.FILL_RECT, {
-          x: px(cardX),
-          y: px(currentY),
-          w: px(cardWidth),
-          h: px(CARD_HEIGHT),
-          radius: px(20),
-          color: alarm.enabled ? COLOR.surfaceAlt : COLOR.surface,
-        })
-      )
-
-      // Card Row Button - clicking opens edit screen, stopping before switch
+      // Full Card Button spanning entire card width
       this.track(
         createWidget(widget.BUTTON, {
           x: px(cardX),
           y: px(currentY),
-          w: px(cardWidth - 88),
+          w: px(cardWidth),
           h: px(CARD_HEIGHT),
           radius: px(20),
           normal_color: alarm.enabled ? COLOR.surfaceAlt : COLOR.surface,
@@ -286,15 +253,58 @@ Page({
         })
       )
 
-      // Native SLIDE_SWITCH on the right side of the card
-      const switchW = 70
-      const switchX = cardX + cardWidth - switchW - 12
+
+      // Vector Toggle Switch pill background
+      const switchW = 64
+      const switchH = 38
+      const switchR = 19
+      const switchX = cardX + cardWidth - switchW - 14
+      const switchY = currentY + Math.floor((CARD_HEIGHT - switchH) / 2)
+      this.track(
+        createWidget(widget.BUTTON, {
+          x: px(switchX),
+          y: px(switchY),
+          w: px(switchW),
+          h: px(switchH),
+          radius: px(switchR),
+          normal_color: alarm.enabled ? COLOR.primary : COLOR.border,
+          press_color: COLOR.primaryDim,
+          text: '',
+          click_func: () => {
+            this.toggleAlarmState(alarm, !alarm.enabled)
+            this.render()
+          },
+        })
+      )
+
+      // Switch knob (white circle)
+      const knobSize = 30
+      const knobX = alarm.enabled ? (switchX + switchW - knobSize - 4) : (switchX + 4)
+      const knobY = switchY + 4
+      this.track(
+        createWidget(widget.BUTTON, {
+          x: px(knobX),
+          y: px(knobY),
+          w: px(knobSize),
+          h: px(knobSize),
+          radius: px(knobSize / 2),
+          normal_color: 0xffffff,
+          press_color: 0xffffff,
+          text: '',
+          click_func: () => {
+            this.toggleAlarmState(alarm, !alarm.enabled)
+            this.render()
+          },
+        })
+      )
+
+      // Native SLIDE_SWITCH widget
       this.track(
         createWidget(widget.SLIDE_SWITCH, {
           x: px(switchX),
-          y: px(currentY + Math.floor((CARD_HEIGHT - 40) / 2)),
+          y: px(switchY),
           w: px(switchW),
-          h: px(40),
+          h: px(switchH),
           select_bg: 'switch_on.png',
           un_select_bg: 'switch_off.png',
           slide_src: 'switch_knob.png',
@@ -304,12 +314,34 @@ Page({
           checked: Boolean(alarm.enabled),
           checked_change_func: (_switchWidget, isChecked) => {
             this.toggleAlarmState(alarm, isChecked)
+            this.render()
           },
         })
       )
-
       currentY += CARD_HEIGHT + ROW_GAP
     })
+
+    // Version & Dev badge at bottom of list
+    const badgeW = 220
+    const badgeX = centerX(badgeW, deviceWidth)
+    this.track(
+      createWidget(widget.BUTTON, {
+        x: px(badgeX),
+        y: px(currentY + 16),
+        w: px(badgeW),
+        h: px(36),
+        radius: px(18),
+        normal_color: COLOR.surface,
+        press_color: COLOR.surfaceAlt,
+        text: `v${APP_VERSION} · Dev Menu`,
+        text_size: px(16),
+        color: COLOR.textDim,
+        click_func: () => {
+          push({ url: 'page/diag.page' })
+        },
+      })
+    )
+    currentY += 36 + 24
 
     // Bottom scroll spacer
     this.track(

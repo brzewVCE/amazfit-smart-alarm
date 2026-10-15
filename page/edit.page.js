@@ -555,9 +555,11 @@ Page({
   renderSwitchRow(y, labelText, checked, onChange) {
     const h = 50
     const cardBounds = this.getCardBounds()
-    const switchW = 70
-    const switchH = 40
+    const switchW = 64
+    const switchH = 38
+    const switchR = 19
     const switchX = cardBounds.x + cardBounds.w - switchW - 8
+    const switchY = y + Math.floor((h - switchH) / 2)
     const labelW = cardBounds.w - switchW - 16
 
     this.track(
@@ -574,10 +576,45 @@ Page({
         text_style: text_style.NONE,
       })
     )
+
+    // Vector switch pill
+    this.track(
+      createWidget(widget.BUTTON, {
+        x: px(switchX),
+        y: px(switchY),
+        w: px(switchW),
+        h: px(switchH),
+        radius: px(switchR),
+        normal_color: checked ? COLOR.primary : COLOR.border,
+        press_color: COLOR.primaryDim,
+        text: '',
+        click_func: () => onChange(!checked),
+      })
+    )
+
+    // White knob circle
+    const knobSize = 30
+    const knobX = checked ? (switchX + switchW - knobSize - 4) : (switchX + 4)
+    const knobY = switchY + 4
+    this.track(
+      createWidget(widget.BUTTON, {
+        x: px(knobX),
+        y: px(knobY),
+        w: px(knobSize),
+        h: px(knobSize),
+        radius: px(knobSize / 2),
+        normal_color: 0xffffff,
+        press_color: 0xffffff,
+        text: '',
+        click_func: () => onChange(!checked),
+      })
+    )
+
+    // Native SLIDE_SWITCH
     this.track(
       createWidget(widget.SLIDE_SWITCH, {
         x: px(switchX),
-        y: px(y + 5),
+        y: px(switchY),
         w: px(switchW),
         h: px(switchH),
         select_bg: 'switch_on.png',
