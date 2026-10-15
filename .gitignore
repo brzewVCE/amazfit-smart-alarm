@@ -46,4 +46,9 @@ __pycache__/
 *$py.class
 
 .specstory/
-docs/
+# docs/ was blanket-ignored because tooling (.specstory) drops output there.
+# Our own project docs are tracked:
+docs/*
+!docs/inspiration.md
+!docs/inspo/
+!docs/ZEPP_OS_AESTHETICS.md

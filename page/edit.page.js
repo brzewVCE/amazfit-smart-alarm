@@ -1,7 +1,8 @@
 import { createWidget, widget, align, text_style, prop } from '@zos/ui'
 import { back } from '@zos/router'
 import { px } from '@zos/utils'
-import { setScrollMode, SCROLL_MODE_FREE } from '@zos/page'
+import { setScrollMode, scrollTo, SCROLL_MODE_FREE } from '@zos/page'
+import { onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
 import {
   getAlarmById,
   createDraftAlarm,
@@ -37,6 +38,7 @@ function parseParams(params) {
   return {}
 }
 
+
 Page({
   state: {
     alarm: null,
@@ -50,6 +52,9 @@ Page({
   },
 
   onInit(paramsStr) {
+    this._isDestroyed = false
+    this._isExiting = false
+
     try {
       setScrollMode({
         mode: SCROLL_MODE_FREE,
@@ -59,10 +64,10 @@ Page({
           },
         },
       })
-    } catch (e) {
+    } catch (error) {
       try {
         setScrollMode({ mode: SCROLL_MODE_FREE })
-      } catch (e2) {}
+      } catch (fallbackError) {}
     }
 
     const { id } = parseParams(paramsStr)
@@ -76,6 +81,32 @@ Page({
       this.state.alarm = createDraftAlarm()
       this.state.isNew = true
     }
+
+    try {
+      if (typeof onGesture === 'function') {
+        const targetRightGesture = typeof GESTURE_RIGHT !== 'undefined' ? GESTURE_RIGHT : 4
+        this._gestureCallback = (gestureEvent) => {
+          try {
+            if (this._isDestroyed || this._isExiting || !this.state) {
+              return false
+            }
+            if (gestureEvent === targetRightGesture) {
+              if (this.state.mode !== 'settings') {
+                this.setMode('settings')
+                return true
+              }
+              this._isExiting = true
+              back()
+              return true
+            }
+            return false
+          } catch (callbackError) {
+            return false
+          }
+        }
+        onGesture({ callback: this._gestureCallback })
+      }
+    } catch (gestureError) {}
   },
 
   build() {
@@ -88,58 +119,54 @@ Page({
           },
         },
       })
-    } catch (e) {
+    } catch (error) {
       try {
         setScrollMode({ mode: SCROLL_MODE_FREE })
-      } catch (e2) {}
+      } catch (fallbackError) {}
     }
+    this.resetViewport()
+    this.render()
+  },
+
+  resetViewport() {
+    try {
+      scrollTo({ y: 0, animated: false })
+    } catch (firstError) {
+      try {
+        scrollTo({ y: 0 })
+      } catch (fallbackError) {}
+    }
+  },
+
+  setMode(nextMode) {
+    this.resetViewport()
+    this.state.mode = nextMode
     this.render()
   },
 
   /**
-   * Renders a safe, unclipped header with Back button and Title that respects
-   * both circular (round) and rectangular display safe chords.
+   * Renders a native Zepp OS title bar respecting round and rectangular displays.
    */
-  renderHeader(y, title, onBack) {
+  renderHeader(y, title) {
     const isRound = isRoundScreen()
-    const backX = isRound ? 56 : 18
-    const backW = isRound ? 116 : 110
-    const backH = 52
-    const titleX = isRound ? 180 : 138
-    const titleW = isRound ? 230 : 276
+    const headerHeight = 44
+    const titleBounds = getCenteredBounds(y, headerHeight, isRound ? 320 : 380)
 
-    // Back Button - guaranteed within safe screen boundary
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(backX),
-        y: px(y),
-        w: px(backW),
-        h: px(backH),
-        radius: px(16),
-        normal_color: COLOR.surface,
-        press_color: COLOR.border,
-        text: '< Back',
-        text_size: px(24),
-        click_func: onBack,
-      })
-    )
-
-    // Header Title
     this.track(
       createWidget(widget.TEXT, {
-        x: px(titleX),
+        x: px(titleBounds.x),
         y: px(y),
-        w: px(titleW),
-        h: px(backH),
+        w: px(titleBounds.w),
+        h: px(headerHeight),
         text: title,
-        text_size: px(isRound ? 24 : 26),
+        text_size: px(26),
         color: COLOR.textDim,
-        align_h: align.LEFT,
+        align_h: isRound ? align.CENTER_H : align.LEFT,
         align_v: align.CENTER_V,
       })
     )
 
-    return backH
+    return headerHeight
   },
 
   clear() {
@@ -154,6 +181,7 @@ Page({
 
   render() {
     this.clear()
+
     if (this.state.mode === 'time') {
       this.renderTimePicker()
     } else if (this.state.mode === 'captcha') {
@@ -354,8 +382,7 @@ Page({
         text: 'Cancel',
         text_size: px(28),
         click_func: () => {
-          this.state.mode = 'settings'
-          this.render()
+          this.setMode('settings')
         },
       })
     )
@@ -375,8 +402,7 @@ Page({
         click_func: () => {
           this.state.alarm.hour = this.state.tempHour
           this.state.alarm.minute = this.state.tempMinute
-          this.state.mode = 'settings'
-          this.render()
+          this.setMode('settings')
         },
       })
     )
@@ -517,10 +543,7 @@ Page({
 
     const isRound = isRoundScreen()
     let y = isRound ? 84 : 56
-    y += this.renderHeader(y, 'CAPTCHA Menu', () => {
-      this.state.mode = 'settings'
-      this.render()
-    })
+    y += this.renderHeader(y, 'CAPTCHA Menu')
     y += 20
 
     // Method selection buttons for all registered CAPTCHA strategies
@@ -573,8 +596,7 @@ Page({
         text: 'Done',
         text_size: px(28),
         click_func: () => {
-          this.state.mode = 'settings'
-          this.render()
+          this.setMode('settings')
         },
       })
     )
@@ -597,10 +619,7 @@ Page({
 
     const isRound = isRoundScreen()
     let y = isRound ? 84 : 56
-    y += this.renderHeader(y, 'Wake Mode', () => {
-      this.state.mode = 'settings'
-      this.render()
-    })
+    y += this.renderHeader(y, 'Wake Mode')
     y += 20
 
     // Smart Wake toggle switch
@@ -704,8 +723,7 @@ Page({
         text: 'Done',
         text_size: px(28),
         click_func: () => {
-          this.state.mode = 'settings'
-          this.render()
+          this.setMode('settings')
         },
       })
     )
@@ -729,10 +747,7 @@ Page({
 
     const isRound = isRoundScreen()
     let y = isRound ? 84 : 56
-    y += this.renderHeader(y, 'Snooze', () => {
-      this.state.mode = 'settings'
-      this.render()
-    })
+    y += this.renderHeader(y, 'Snooze')
     y += 20
 
     // Snooze toggle switch
@@ -839,8 +854,7 @@ Page({
         text: 'Done',
         text_size: px(28),
         click_func: () => {
-          this.state.mode = 'settings'
-          this.render()
+          this.setMode('settings')
         },
       })
     )
@@ -870,7 +884,7 @@ Page({
 
     const isRound = isRoundScreen()
     let y = isRound ? 84 : 56
-    y += this.renderHeader(y, this.state.isNew ? 'New Alarm' : 'Edit Alarm', () => back())
+    y += this.renderHeader(y, this.state.isNew ? 'New Alarm' : 'Edit Alarm')
     y += 18
 
     this.track(
@@ -887,8 +901,7 @@ Page({
         click_func: () => {
           this.state.tempHour = alarm.hour
           this.state.tempMinute = alarm.minute
-          this.state.mode = 'time'
-          this.render()
+          this.setMode('time')
         },
       })
     )
@@ -939,8 +952,7 @@ Page({
         text: wakeLabel,
         text_size: px(24),
         click_func: () => {
-          this.state.mode = 'smart'
-          this.render()
+          this.setMode('smart')
         },
       })
     )
@@ -964,8 +976,7 @@ Page({
         text: snoozeLabel,
         text_size: px(24),
         click_func: () => {
-          this.state.mode = 'snooze'
-          this.render()
+          this.setMode('snooze')
         },
       })
     )
@@ -990,8 +1001,7 @@ Page({
         text: captchaLabel,
         text_size: px(24),
         click_func: () => {
-          this.state.mode = 'captcha'
-          this.render()
+          this.setMode('captcha')
         },
       })
     )
@@ -1034,6 +1044,13 @@ Page({
   },
 
   onDestroy() {
+    this._isDestroyed = true
+    this._gestureCallback = null
+    try {
+      if (typeof offGesture === 'function') {
+        offGesture()
+      }
+    } catch (gestureError) {}
     this.clear()
   },
 })
