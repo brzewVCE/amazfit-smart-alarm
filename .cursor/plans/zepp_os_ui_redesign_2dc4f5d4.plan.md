@@ -13,7 +13,7 @@ todos:
     status: completed
   - id: zepp-os-vector-icon
     content: Zmiana ikony aplikacji na styl Zepp OS (okrąg 248x248px z gradientem i wektorowym obrysem budzika)
-    status: pending
+    status: completed
   - id: captcha-walking-animation
     content: Dodanie animacji czynności chodu (IMG_ANIM / dynamiczny pierścień postępu) w wyzwaniu Zombie Walk
     status: pending
