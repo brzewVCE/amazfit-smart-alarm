@@ -682,9 +682,7 @@ Page({
     const available = getAvailableCaptchas()
 
     const isRound = isRoundScreen()
-    let y = isRound ? 84 : 56
-    y += this.renderHeader(y, 'CAPTCHA Menu')
-    y += 20
+    let y = isRound ? 84 : 72
 
     const strategyOptionList = available.map((strategy) => ({
       label: strategy.label,
@@ -740,9 +738,7 @@ Page({
     const alarm = this.state.alarm
 
     const isRound = isRoundScreen()
-    let y = isRound ? 84 : 56
-    y += this.renderHeader(y, 'Wake Mode')
-    y += 20
+    let y = isRound ? 84 : 72
 
     // Smart Wake toggle switch
     y += this.renderSwitchRow(y, 'Smart Wake', alarm.smart, (checked) => {
@@ -848,9 +844,7 @@ Page({
     const isSnoozeOn = alarm.snooze !== false
 
     const isRound = isRoundScreen()
-    let y = isRound ? 84 : 56
-    y += this.renderHeader(y, 'Snooze')
-    y += 20
+    let y = isRound ? 84 : 72
 
     // Snooze toggle switch
     y += this.renderSwitchRow(y, 'Enable Snooze', isSnoozeOn, (checked) => {
@@ -967,9 +961,7 @@ Page({
 
     const isRound = isRoundScreen()
     const deviceWidth = getDevice().width || DESIGN_WIDTH
-    let y = isRound ? 64 : 56
-    y += this.renderHeader(y, this.state.isNew ? 'New Alarm' : 'Edit Alarm')
-    y += 18
+    let y = isRound ? 84 : 72
 
     // Time Display & Edit Button
     const cardBounds = this.getCardBounds()
@@ -993,9 +985,6 @@ Page({
       })
     )
     y += 88 + 14
-
-    // Primary Save button
-    y += this.renderSaveButton(y, 58) + 18
 
     // Alarm enabled toggle
     y += this.renderSwitchRow(y, 'Alarm enabled', alarm.enabled, (checked) =>

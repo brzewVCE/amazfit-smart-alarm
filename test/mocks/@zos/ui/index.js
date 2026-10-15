@@ -18,6 +18,10 @@ export const anim_status = {
   RESUME: 3,
   STOP: 4,
 }
+export const event = {
+  CLICK_DOWN: 1,
+  CLICK_UP: 2,
+}
 export const prop = new Proxy(
   {},
   {
@@ -53,6 +57,9 @@ class MockWidget {
     } else {
       this._opts[key] = value
     }
+  }
+  addEventListener(eventId, callback) {
+    this._listener = callback
   }
 }
 
