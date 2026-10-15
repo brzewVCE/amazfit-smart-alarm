@@ -615,13 +615,14 @@ console.log('\n11. ui/layout.js: responsive screen adaptation (Approach A)')
     resetDeviceCache,
   } = await import('../ui/layout.js')
 
-  // 1. Square screen behavior (e.g. Amazfit Active 2 Square 390x450 / 432x514)
+  // 1. Square screen behavior (e.g. Amazfit Bip Max 432x514)
   resetDeviceCache()
   deviceMock.__mock.screenShape = deviceMock.SCREEN_SHAPE_SQUARE
+  deviceMock.__mock.width = 432
+  deviceMock.__mock.height = 514
   ok(!isRoundScreen(), 'isRoundScreen() returns false for square screen shape')
   ok(centerX(384, 432) === 24, 'centerX(384, 432) returns 24')
   ok(centerY(60, 498) === 219, 'centerY(60, 498) returns 219')
-
   // On square screens, getSafeWidth returns defaultWidth directly
   ok(getSafeWidth(406, 56, 384) === 384, 'getSafeWidth on square screen returns unmodified defaultWidth')
   const squareBounds = getCenteredBounds(406, 56, 384)

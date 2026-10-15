@@ -43,19 +43,21 @@ export function isRoundScreen() {
  * @param {number} [containerWidth=DESIGN_WIDTH] - Container width
  * @returns {number}
  */
-export function centerX(width, containerWidth = DESIGN_WIDTH) {
-  return Math.round((containerWidth - width) / 2)
+export function centerX(width, containerWidth = null) {
+  const cWidth = containerWidth != null ? containerWidth : (getDevice().width || DESIGN_WIDTH)
+  return Math.round((cWidth - width) / 2)
 }
 
 /**
  * Vertically centers a widget within the canvas.
  * @param {number} height - Widget height
- * @param {number} [containerHeight=DESIGN_HEIGHT] - Container height
+ * @param {number} [containerHeight=null] - Container height
  * @param {number} [offset=0] - Additional vertical offset
  * @returns {number}
  */
-export function centerY(height, containerHeight = DESIGN_HEIGHT, offset = 0) {
-  return Math.round((containerHeight - height) / 2 + offset)
+export function centerY(height, containerHeight = null, offset = 0) {
+  const cHeight = containerHeight != null ? containerHeight : (getDevice().height || DESIGN_HEIGHT)
+  return Math.round((cHeight - height) / 2 + offset)
 }
 
 /**
@@ -77,16 +79,20 @@ export function centerY(height, containerHeight = DESIGN_HEIGHT, offset = 0) {
 export function getSafeWidth(
   y,
   height,
-  defaultWidth = 384,
-  containerWidth = DESIGN_WIDTH,
-  containerHeight = DESIGN_HEIGHT
+  defaultWidth = null,
+  containerWidth = null,
+  containerHeight = null
 ) {
+  const cWidth = containerWidth != null ? containerWidth : (getDevice().width || DESIGN_WIDTH)
+  const cHeight = containerHeight != null ? containerHeight : (getDevice().height || DESIGN_HEIGHT)
+  const dWidth = defaultWidth != null ? defaultWidth : Math.min(384, cWidth - 32)
+
   if (!isRoundScreen()) {
-    return defaultWidth
+    return dWidth
   }
 
-  const radius = containerWidth / 2
-  const centerCanvasY = containerHeight / 2
+  const radius = cWidth / 2
+  const centerCanvasY = cHeight / 2
 
   // Distance from screen center to the farthest vertical edge of this widget
   const dy = Math.max(
@@ -95,7 +101,7 @@ export function getSafeWidth(
   )
 
   if (dy >= radius) {
-    return Math.min(defaultWidth, 180)
+    return Math.min(dWidth, 180)
   }
 
   // Pythagorean theorem for chord: chord = 2 * sqrt(R^2 - dy^2)
@@ -103,7 +109,7 @@ export function getSafeWidth(
   // Apply safety margin (36px) to keep away from curved bezel edge
   const safeChord = Math.floor(maxChord - 36)
 
-  return Math.max(160, Math.min(defaultWidth, safeChord))
+  return Math.max(160, Math.min(dWidth, safeChord))
 }
 
 /**
@@ -120,11 +126,13 @@ export function getSafeWidth(
 export function getCenteredBounds(
   y,
   height,
-  defaultWidth = 384,
-  containerWidth = DESIGN_WIDTH,
-  containerHeight = DESIGN_HEIGHT
+  defaultWidth = null,
+  containerWidth = null,
+  containerHeight = null
 ) {
-  const w = getSafeWidth(y, height, defaultWidth, containerWidth, containerHeight)
-  const x = centerX(w, containerWidth)
+  const cWidth = containerWidth != null ? containerWidth : (getDevice().width || DESIGN_WIDTH)
+  const cHeight = containerHeight != null ? containerHeight : (getDevice().height || DESIGN_HEIGHT)
+  const w = getSafeWidth(y, height, defaultWidth, cWidth, cHeight)
+  const x = centerX(w, cWidth)
   return { x, w }
 }

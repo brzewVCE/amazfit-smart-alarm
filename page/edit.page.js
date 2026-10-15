@@ -17,7 +17,7 @@ import {
   SNOOZE_OPTIONS,
   DEFAULT_SNOOZE_MINUTES,
 } from '../alarm'
-import { COLOR, formatTime, WidgetTracker, getCenteredBounds, isRoundScreen, DESIGN_WIDTH } from '../ui'
+import { COLOR, formatTime, WidgetTracker, getCenteredBounds, getSafeWidth, centerX, isRoundScreen, getDevice, DESIGN_WIDTH } from '../ui'
 import { getCaptcha, getAvailableCaptchas } from '../captcha'
 
 function parseParams(params) {
@@ -204,23 +204,25 @@ Page({
     this.state.alarm.minute = this.state.tempMinute
     this.setMode('settings')
   },
+  getCardBounds() {
+    const isRound = isRoundScreen()
+    const deviceWidth = getDevice().width || DESIGN_WIDTH
+    const w = isRound ? 360 : (deviceWidth - 32)
+    const x = centerX(w, deviceWidth)
+    return { x, w }
+  },
 
   renderRadioList(y, optionList, selectedOptionKey, onSelect) {
     if (!Array.isArray(optionList) || optionList.length === 0) return 0
-    const hasRoundScreen = isRoundScreen()
+    const cardBounds = this.getCardBounds()
+    const cardX = cardBounds.x
+    const cardWidth = cardBounds.w
     const rowHeight = 60
     const rowGap = 10
     let currentY = y
 
     optionList.forEach((option) => {
       const isSelected = option.optionKey !== undefined && option.optionKey === selectedOptionKey
-      const cardBounds = getCenteredBounds(
-        currentY,
-        rowHeight,
-        hasRoundScreen ? 340 : 396
-      )
-      const cardX = cardBounds.x
-      const cardWidth = cardBounds.w
 
       // Row Button
       this.track(
@@ -315,16 +317,22 @@ Page({
   renderTimePicker() {
     const pad = (n) => String(n).padStart(2, '0')
     const isRound = isRoundScreen()
-    let y = isRound ? 84 : 56
+    const deviceWidth = getDevice().width || DESIGN_WIDTH
+    let y = isRound ? 64 : 56
 
     y += this.renderHeader(y, 'Set Time') + 12
 
     // Digital display of Hour and Minute
+    const displayBtnW = 140
+    const colonW = 40
+    const totalDisplayW = 2 * displayBtnW + colonW
+    const displayStartX = centerX(totalDisplayW, deviceWidth)
+
     this.state.hourWidget = this.track(
       createWidget(widget.BUTTON, {
-        x: px(46),
+        x: px(displayStartX),
         y: px(y),
-        w: px(144),
+        w: px(displayBtnW),
         h: px(76),
         radius: px(18),
         normal_color: this.state.timeEditField === 'hour' ? COLOR.primaryDim : COLOR.surfaceAlt,
@@ -341,9 +349,9 @@ Page({
     // Colon separator
     this.track(
       createWidget(widget.TEXT, {
-        x: px(196),
+        x: px(displayStartX + displayBtnW),
         y: px(y),
-        w: px(40),
+        w: px(colonW),
         h: px(76),
         text: ':',
         text_size: px(48),
@@ -356,9 +364,9 @@ Page({
     // Minute Display Button
     this.state.minWidget = this.track(
       createWidget(widget.BUTTON, {
-        x: px(242),
+        x: px(displayStartX + displayBtnW + colonW),
         y: px(y),
-        w: px(144),
+        w: px(displayBtnW),
         h: px(76),
         radius: px(18),
         normal_color: this.state.timeEditField === 'minute' ? COLOR.primaryDim : COLOR.surfaceAlt,
@@ -380,12 +388,14 @@ Page({
       { label: ':30', val: 30 },
       { label: ':45', val: 45 },
     ]
-    const preW = 90
-    const preGap = 10
+    const preW = 86
+    const preGap = 8
+    const totalPreW = 4 * preW + 3 * preGap
+    const preStartX = centerX(totalPreW, deviceWidth)
     presets.forEach((p, i) => {
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(21 + i * (preW + preGap)),
+          x: px(preStartX + i * (preW + preGap)),
           y: px(y),
           w: px(preW),
           h: px(44),
@@ -407,10 +417,11 @@ Page({
       ['7', '8', '9'],
       ['C', '0', 'OK'],
     ]
-    const keyWidth = 114
+    const keyWidth = 110
     const keyHeight = 48
     const keyGap = 10
-    const keypadStartX = Math.floor((DESIGN_WIDTH - (3 * keyWidth + 2 * keyGap)) / 2)
+    const totalKeypadW = 3 * keyWidth + 2 * keyGap
+    const keypadStartX = centerX(totalKeypadW, deviceWidth)
 
     keypadRowList.forEach((row) => {
       row.forEach((keyLabel, colIndex) => {
@@ -448,12 +459,18 @@ Page({
     })
     y += 10
 
+    // Action Buttons: Cancel and Confirm
+    const actionW = 170
+    const actionGap = 12
+    const totalActionW = 2 * actionW + actionGap
+    const actionStartX = centerX(totalActionW, deviceWidth)
+
     // Cancel Button
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(24),
+        x: px(actionStartX),
         y: px(y),
-        w: px(184),
+        w: px(actionW),
         h: px(58),
         radius: px(18),
         normal_color: COLOR.surface,
@@ -469,9 +486,9 @@ Page({
     // Confirm Button
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(224),
+        x: px(actionStartX + actionW + actionGap),
         y: px(y),
-        w: px(184),
+        w: px(actionW),
         h: px(58),
         radius: px(18),
         normal_color: COLOR.primary,
@@ -491,7 +508,7 @@ Page({
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(y),
-        w: px(DESIGN_WIDTH),
+        w: px(deviceWidth),
         h: px(120),
         color: COLOR.background,
       })
@@ -513,13 +530,15 @@ Page({
   },
 
   /** Renders a standard Save button with safe bounds. Returns the height used. */
-  renderSaveButton(y, h = 58, w = 396) {
-    const bounds = getCenteredBounds(y, h, w)
+  renderSaveButton(y, h = 58, w = null) {
+    const cardBounds = this.getCardBounds()
+    const finalW = w != null ? w : cardBounds.w
+    const finalX = centerX(finalW, getDevice().width || DESIGN_WIDTH)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(bounds.x),
+        x: px(finalX),
         y: px(y),
-        w: px(bounds.w),
+        w: px(finalW),
         h: px(h),
         radius: px(20),
         normal_color: COLOR.primary,
@@ -532,17 +551,23 @@ Page({
     return h
   },
 
-  /** A label + native SLIDE_SWITCH row. Returns the row height used. */
+  /** A label + native SLIDE_SWITCH row with responsive bounds. Returns row height used. */
   renderSwitchRow(y, labelText, checked, onChange) {
     const h = 50
+    const cardBounds = this.getCardBounds()
+    const switchW = 70
+    const switchH = 40
+    const switchX = cardBounds.x + cardBounds.w - switchW - 8
+    const labelW = cardBounds.w - switchW - 16
+
     this.track(
       createWidget(widget.TEXT, {
-        x: px(18),
+        x: px(cardBounds.x + 8),
         y: px(y),
-        w: px(310),
+        w: px(labelW),
         h: px(h),
         text: labelText,
-        text_size: px(26),
+        text_size: px(24),
         color: COLOR.text,
         align_h: align.LEFT,
         align_v: align.CENTER_V,
@@ -551,16 +576,16 @@ Page({
     )
     this.track(
       createWidget(widget.SLIDE_SWITCH, {
-        x: px(340),
+        x: px(switchX),
         y: px(y + 5),
-        w: px(70),
-        h: px(40),
+        w: px(switchW),
+        h: px(switchH),
         select_bg: 'switch_on.png',
         un_select_bg: 'switch_off.png',
         slide_src: 'switch_knob.png',
-        slide_select_x: px(34),
-        slide_un_select_x: px(4),
-        slide_y: px(4),
+        slide_select_x: 34,
+        slide_un_select_x: 4,
+        slide_y: 4,
         checked,
         checked_change_func: (_widget, isChecked) => onChange(isChecked),
       })
@@ -904,15 +929,18 @@ Page({
     }
 
     const isRound = isRoundScreen()
-    let y = isRound ? 84 : 56
+    const deviceWidth = getDevice().width || DESIGN_WIDTH
+    let y = isRound ? 64 : 56
     y += this.renderHeader(y, this.state.isNew ? 'New Alarm' : 'Edit Alarm')
     y += 18
 
+    // Time Display & Edit Button
+    const cardBounds = this.getCardBounds()
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(18),
+        x: px(cardBounds.x),
         y: px(y),
-        w: px(396),
+        w: px(cardBounds.w),
         h: px(88),
         radius: px(22),
         normal_color: COLOR.surfaceAlt,
@@ -929,21 +957,25 @@ Page({
     )
     y += 88 + 14
 
-    // Primary Save button - visible immediately on-screen without requiring scrolling
-    y += this.renderSaveButton(y, 58, 396) + 18
+    // Primary Save button
+    y += this.renderSaveButton(y, 58) + 18
 
+    // Alarm enabled toggle
     y += this.renderSwitchRow(y, 'Alarm enabled', alarm.enabled, (checked) =>
       this.setEnabled(checked)
     )
     y += 18
 
-    const dayW = 52
+    // Weekdays selector row
     const dayGap = 6
+    const dayW = Math.floor((cardBounds.w - 6 * dayGap) / 7)
+    const totalW = 7 * dayW + 6 * dayGap
+    const startX = centerX(totalW, deviceWidth)
     WEEKDAYS.forEach((day, i) => {
       const active = (alarm.days & (1 << i)) !== 0
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(16 + i * (dayW + dayGap)),
+          x: px(startX + i * (dayW + dayGap)),
           y: px(y),
           w: px(dayW),
           h: px(54),
@@ -951,7 +983,7 @@ Page({
           normal_color: active ? COLOR.primary : COLOR.surface,
           press_color: COLOR.primaryDim,
           text: day.label,
-          text_size: px(24),
+          text_size: px(22),
           click_func: () => this.toggleDay(i),
         })
       )
@@ -964,15 +996,15 @@ Page({
       : 'Wake Mode: Standard (Off)'
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(18),
+        x: px(cardBounds.x),
         y: px(y),
-        w: px(396),
+        w: px(cardBounds.w),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
         press_color: COLOR.border,
         text: wakeLabel,
-        text_size: px(24),
+        text_size: px(22),
         click_func: () => {
           this.setMode('smart')
         },
@@ -988,15 +1020,15 @@ Page({
       : 'Snooze: Off'
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(18),
+        x: px(cardBounds.x),
         y: px(y),
-        w: px(396),
+        w: px(cardBounds.w),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
         press_color: COLOR.border,
         text: snoozeLabel,
-        text_size: px(24),
+        text_size: px(22),
         click_func: () => {
           this.setMode('snooze')
         },
@@ -1009,19 +1041,20 @@ Page({
     const captchaLabel =
       currentStrategy.id === 'none'
         ? 'CAPTCHA: None'
+        : isRound
+        ? `CAPTCHA: ${currentStrategy.label}`
         : `CAPTCHA: ${currentStrategy.label} (${currentStrategy.getSummary(alarm.captcha)})`
-
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(18),
+        x: px(cardBounds.x),
         y: px(y),
-        w: px(396),
+        w: px(cardBounds.w),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
         press_color: COLOR.border,
         text: captchaLabel,
-        text_size: px(24),
+        text_size: px(22),
         click_func: () => {
           this.setMode('captcha')
         },
@@ -1030,35 +1063,33 @@ Page({
     y += 60 + 20
 
     // Secondary Save button at bottom of settings
-    y += this.renderSaveButton(y, 58, 396) + 18
+    y += this.renderSaveButton(y, 58) + 18
 
     // Delete Alarm button at bottom (for existing alarms)
     if (!this.state.isNew) {
-      const delBounds = getCenteredBounds(y, 60, 384)
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(delBounds.x),
+          x: px(cardBounds.x),
           y: px(y),
-          w: px(delBounds.w),
+          w: px(cardBounds.w),
           h: px(60),
           radius: px(20),
           normal_color: COLOR.surface,
           press_color: COLOR.danger,
           text: 'Delete Alarm',
           color: COLOR.danger,
-          text_size: px(26),
+          text_size: px(24),
           click_func: () => this.deleteAndExit(),
         })
       )
       y += 60 + 20
     }
-
-    // Bottom scroll padding spacer using FILL_RECT so Zepp OS layout engine registers full scrollable height
+    // Bottom scroll padding spacer using FILL_RECT
     this.track(
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(y),
-        w: px(DESIGN_WIDTH),
+        w: px(deviceWidth),
         h: px(160),
         color: COLOR.background,
       })
