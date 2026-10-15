@@ -155,6 +155,44 @@
         }
       ],
       "designWidth": 432
+    },
+    "active": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index.page",
+            "page/edit.page",
+            "page/ring.page",
+            "page/diag.page"
+          ]
+        }
+      },
+      "platforms": [
+        {
+          "name": "active",
+          "deviceSource": 8323328
+        }
+      ],
+      "designWidth": 390
+    },
+    "balance": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index.page",
+            "page/edit.page",
+            "page/ring.page",
+            "page/diag.page"
+          ]
+        }
+      },
+      "platforms": [
+        {
+          "name": "balance",
+          "deviceSource": 8519936
+        }
+      ],
+      "designWidth": 480
     }
   },
   "i18n": {

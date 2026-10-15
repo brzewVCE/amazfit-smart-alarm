@@ -1,13 +1,33 @@
 import { createWidget, widget, align, text_style } from '@zos/ui'
 import { push, replace } from '@zos/router'
 import { px } from '@zos/utils'
-import { getAlarms, APP_VERSION } from '../alarm'
-import { COLOR, formatTime, daysSummary, WidgetTracker } from '../ui'
+import { setScrollMode, SCROLL_MODE_FREE } from '@zos/page'
+import { getAlarms, upsertAlarm, scheduleAlarm, cancelNative, APP_VERSION } from '../alarm'
+import { COLOR, formatTime, daysSummary, WidgetTracker, isRoundScreen, getCenteredBounds, DESIGN_WIDTH } from '../ui'
 
-const MAX_VISIBLE_ROWS = 3
-const ROW_H = 68
-const ROW_GAP = 10
+const ROW_GAP = 12
 const LIST_TOP = 76
+const CARD_HEIGHT = 84
+const CARD_WIDTH_ROUND = 340
+const CARD_WIDTH_RECT = 396
+const BOTTOM_SPACER_HEIGHT = 120
+
+function enableFreeScroll() {
+  try {
+    setScrollMode({
+      mode: SCROLL_MODE_FREE,
+      options: {
+        modeParams: {
+          bounce: false,
+        },
+      },
+    })
+  } catch (error) {
+    try {
+      setScrollMode({ mode: SCROLL_MODE_FREE })
+    } catch (fallbackError) {}
+  }
+}
 
 Page({
   state: {
@@ -23,6 +43,7 @@ Page({
         return
       }
     } catch (e) {}
+    enableFreeScroll()
   },
 
   build() {
@@ -33,6 +54,7 @@ Page({
         return
       }
     } catch (e) {}
+    enableFreeScroll()
     this.render()
   },
 
@@ -55,6 +77,18 @@ Page({
   track(w) {
     return this.state.tracker.track(w)
   },
+  toggleAlarmState(alarm, isEnabled) {
+    try {
+      alarm.enabled = isEnabled
+      if (isEnabled) {
+        scheduleAlarm(alarm)
+      } else {
+        cancelNative(alarm)
+        upsertAlarm(alarm)
+      }
+    } catch (error) {}
+  },
+
 
   render() {
     this.clear()
@@ -133,7 +167,7 @@ Page({
 
     const alarms = getAlarms()
       .slice()
-      .sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute))
+      .sort((firstAlarm, secondAlarm) => firstAlarm.hour * 60 + firstAlarm.minute - (secondAlarm.hour * 60 + secondAlarm.minute))
 
     if (alarms.length === 0) {
       this.track(
@@ -171,31 +205,74 @@ Page({
       return
     }
 
-    alarms.slice(0, MAX_VISIBLE_ROWS).forEach((alarm, i) => {
-      const y = LIST_TOP + i * (ROW_H + ROW_GAP)
+    const hasRoundScreen = isRoundScreen()
+    let currentY = LIST_TOP
+
+    alarms.forEach((alarm) => {
+      const cardBounds = getCenteredBounds(
+        currentY,
+        CARD_HEIGHT,
+        hasRoundScreen ? CARD_WIDTH_ROUND : CARD_WIDTH_RECT
+      )
+      const cardX = cardBounds.x
+      const cardWidth = cardBounds.w
       const subtitle = alarm.smart
         ? `${daysSummary(alarm.days)} · Smart`
         : daysSummary(alarm.days)
 
+      // Card Row Button - clicking opens edit screen, stopping before switch
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(16),
-          y: px(y),
-          w: px(358),
-          h: px(ROW_H),
-          radius: px(16),
+          x: px(cardX),
+          y: px(currentY),
+          w: px(cardWidth - 88),
+          h: px(CARD_HEIGHT),
+          radius: px(20),
           normal_color: alarm.enabled ? COLOR.surfaceAlt : COLOR.surface,
           press_color: COLOR.border,
-          text: `${formatTime(alarm.hour, alarm.minute)}   ${subtitle}${
-            alarm.enabled ? '' : '  (off)'
-          }`,
-          text_size: px(24),
+          text: `${formatTime(alarm.hour, alarm.minute)}   ${subtitle}`,
+          text_size: px(26),
+          color: alarm.enabled ? COLOR.text : COLOR.textDim,
+          align_h: align.LEFT,
           click_func: () => {
             push({ url: 'page/edit.page', params: `id=${alarm.id}` })
           },
         })
       )
+
+      // Native SLIDE_SWITCH on the right side of the card
+      this.track(
+        createWidget(widget.SLIDE_SWITCH, {
+          x: px(cardX + cardWidth - 84),
+          y: px(currentY + Math.floor((CARD_HEIGHT - 40) / 2)),
+          w: px(70),
+          h: px(40),
+          select_bg: 'switch_on.png',
+          un_select_bg: 'switch_off.png',
+          slide_src: 'switch_knob.png',
+          slide_select_x: px(34),
+          slide_un_select_x: px(4),
+          slide_y: px(4),
+          checked: Boolean(alarm.enabled),
+          checked_change_func: (_switchWidget, isChecked) => {
+            this.toggleAlarmState(alarm, isChecked)
+          },
+        })
+      )
+
+      currentY += CARD_HEIGHT + ROW_GAP
     })
+
+    // Bottom scroll spacer
+    this.track(
+      createWidget(widget.FILL_RECT, {
+        x: px(0),
+        y: px(currentY),
+        w: px(DESIGN_WIDTH),
+        h: px(BOTTOM_SPACER_HEIGHT),
+        color: COLOR.background,
+      })
+    )
   },
 
   onDestroy() {

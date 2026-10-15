@@ -7,7 +7,7 @@ todos:
     status: completed
   - id: native-alarm-list-switches
     content: Przebudowa listy budzików w index.page.js na wzór systemowy z widget.SLIDE_SWITCH i przewijaniem
-    status: pending
+    status: completed
   - id: normalized-number-and-preset-editors
     content: Normalizacja edycji parametrów do 2 typów - Typ A (selektor dyskretny) i Typ B (klawiatura numeryczna)
     status: pending

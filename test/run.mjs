@@ -278,6 +278,21 @@ console.log('\n4. page/index.page.js: non-empty state')
   indexPage.build()
   const row = uiMock.__mock.created.find((w) => w._type === 'WIDGET_BUTTON' && String(w._opts.text).startsWith('07:30'))
   ok(row !== undefined, 'the saved alarm shows up as a row in the list')
+
+  const switchWidget = uiMock.__mock.created.find((w) => w._type === 'WIDGET_SLIDE_SWITCH')
+  ok(switchWidget !== undefined, 'alarm row renders a native SLIDE_SWITCH widget')
+  ok(switchWidget._opts.checked === true, 'switch is initially checked for enabled alarm')
+
+  // Toggle switch off directly from list
+  switchWidget._opts.checked_change_func(switchWidget, false)
+  const { getAlarms: loadActiveAlarmList } = await import('../alarm/repository.js')
+  const [disabledAlarm] = loadActiveAlarmList()
+  ok(disabledAlarm.enabled === false, 'toggling switch off disables alarm in repository')
+
+  // Toggle switch back on
+  switchWidget._opts.checked_change_func(switchWidget, true)
+  const [enabledAlarm] = loadActiveAlarmList()
+  ok(enabledAlarm.enabled === true, 'toggling switch on re-enables alarm in repository')
 }
 
 console.log('\n5. page/ring.page.js: alarm fires at exact time and enters Zombie Walk')
