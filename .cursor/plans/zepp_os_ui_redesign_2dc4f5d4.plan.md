@@ -17,9 +17,27 @@ todos:
   - id: simulator-norflash-sync
     content: "Krok 6: Bezpośrednie wgrywanie do norflash.bin i obsługa symulatora QEMU (Active 390x450 + Balance 480x480)"
     status: completed
-  - id: html-visualizer-style-cleanup
-    content: "Krok 8: Dopasowanie wizualne do preview.html, usunięcie duplikatów nagłówków i zbędnych przycisków (Waterfall)"
+  - id: responsive-layout-verification
+    content: "Krok 7: Dopasowanie responsywne geometrii i bezpiecznych obszarów"
+    status: completed
+  - id: index-list-clean-styling
+    content: "Krok 8: Ekran główny - czysty nagłówek, dwuwierszowe karty z zebra striping, dev menu na dole"
+    status: completed
+  - id: edit-headers-and-single-save
+    content: "Krok 9: Ekran edycji - usunięcie nagłówków sekcji, pojedynczy Save na dole, naprawiony klikalny FAB (+)"
+    status: completed
+  - id: ring-screen-viewport-and-centering
+    content: "Krok 10: Ekran dzwonienia alarmu - wyśrodkowanie, dopasowanie rozmiarów, eliminacja scrollowania (brak overflow)"
     status: in_progress
+  - id: captcha-screen-progress-and-viewport
+    content: "Krok 11: Ekran CAPTCHA - eliminacja scrolla, naprawa paska postępu (progress bar) i proporcji"
+    status: pending
+  - id: time-picker-numpad-cleanup
+    content: "Krok 12: Ekran wyboru czasu - klawiatura z ⌫ i OK, bez Cancel/Confirm i bez tytułu"
+    status: pending
+  - id: dev-menu-remove-back-buttons
+    content: "Krok 13: Dev Menu - usunięcie < Back oraz Back to top"
+    status: pending
   - id: captcha-walking-animation
     content: "Krok 5: Dodanie animacji czynności chodu (IMG_ANIM) w wyzwaniu Zombie Walk"
     status: pending
@@ -28,57 +46,33 @@ isProject: false
 
 # Plan Redesignu UI Zepp OS & Postęp Waterfall
 
-## Stan Wdrożenia (Przed Kompaktowaniem)
-
-### Ukończone Kroki
-- [x] **Krok 1 (Nawigacja i Scroll):** Usunięto `< Back` na rzecz `GESTURE_RIGHT`, dodano `scrollTo({ y: 0 })` przy przełączaniu trybów. Commit `52ab858`.
+## Ukończone Kroki
+- [x] **Krok 1 (Nawigacja i Scroll):** Usunięto `< Back` na rzecz `GESTURE_RIGHT`, dodano `scrollTo({ y: 0 })`. Commit `52ab858`.
 - [x] **Krok 2 (Lista Budzików z Przełącznikiem):** Wdrożono `SCROLL_MODE_FREE` i architekturę `SLIDE_SWITCH`. Commit `18e4931`.
 - [x] **Krok 3 (Znormalizowane Edytory Typ A i Typ B):** Wdrożono listę radio i klawiaturę 3×4 z podglądem `[HH] : [MM]`. Commit `4463bfc`.
 - [x] **Krok 4 (Wektorowa Ikona Zepp OS):** Wygenerowano kołowe ikony 248×248 dla wszystkich celów. Commit `2364bb2`.
-- [x] **Krok 6 (Symulator QEMU i Bezpośredni Flash norflash.bin):**
-  - Zbadano przyczynę braku aplikacji w QEMU (pusty katalog `/DATA/JS_APPS` w firmware ROM oraz błędy `ECONNRESET` portu 7833).
-  - Wdrożono narzędzie `scripts/sync_to_emulator.py` zapisujące paczkę przez `mtools` (`mtools_lower_case=1`) bezpośrednio do partycji FAT16 w `norflash.bin`.
-  - Dopasowano docelowe architektury CPU (`active` -> APOLLO, `balance` -> NXP). Commit `45aee39`.
-- [x] **Krok 7 (Dopasowanie Responsywne Ekranów):**
-  - Dynamiczny odczyt wymiarów ekranu przez `getDevice()` w `ui/layout.js`.
-  - Pełne wyśrodkowanie na kole (Balance 480×480) i prostokącie (Active 390×450). Commit `0ead83c`.
+- [x] **Krok 6 (Symulator QEMU i Bezpośredni Flash norflash.bin):** Narzędzie `scripts/sync_to_emulator.py`. Commit `45aee39`.
+- [x] **Krok 7 (Dopasowanie Responsywne Ekranów):** Pełne wyśrodkowanie na kole i prostokącie. Commit `0ead83c`.
+- [x] **Krok 8 (Ekran Główny):** Czysty nagłówek, dwuwierszowe karty, zebra striping, dev menu na dole. Commit `438ba59`.
+- [x] **Krok 9 (Ekran Edycji i FAB):** Usunięcie nagłówków sekcji, jeden Save na dole, FAB (+) na najwyższej warstwie Z-index z optycznie wycentrowanym plusem i obsługą `CLICK_DOWN`. Commit `ef50595`.
 
 ---
 
-## Aktywny Krok 8: Dopasowanie Wizualne do HTML i Czysty Minimalizm
+## Nowo Zdefiniowane Kroki (Priorytet Alarm & CAPTCHA)
 
-Krok uruchomiony w odpowiedzi na uwagi użytkownika dot. stylistyki z `scripts/preview.html`:
+### Krok 10: Ekran Dzwonienia Alarmu (`ui/skins/classic.js` / `page/ring.page.js`)
+* **Eliminacja scrolla:** Usunięcie `DESIGN_HEIGHT = 514` w tle i ograniczenie wysokości do `getDevice().height` (450 px na Active).
+* **Wyśrodkowanie i bezpieczne strefy:** Pozycjonowanie zegara, komunikatu i przycisków za pomocą `getCenteredBounds` w pionie i poziomie.
+* **Kompaktowe proporcje:** Zegar 64 px zamiast 80 px, przyciski Snooze i Dismiss o wysokości 60 px mieszczące się w bezpiecznym oknie `y = 260–340 px` (bez ucinania na dolnej ramce).
 
-### 1. Ekran Główny (`page/index.page.js`)
-* **Usunięcie podwójnego tytułu:** Usunięcie widgetu tekstu `Smart Alarm` pod paskiem stanu (na zegarku system renderuje natywny status bar z nazwą aplikacji i czasem).
-* **Usunięcie górnego Dev Menu:** Usunięcie przycisku `⚙ Dev Menu` z górnego paska (przycisk dev menu już znajduje się na samym dole listy alarmów).
-* **Układ karty alarmu (wzór `preview.html`):** 
-  - Duża, wyrazista godzina (36–38 px bold) u góry karty.
-  - Pod godziną mniejszy tekst (18–20 px dim) z dniami tygodnia i trybem (`Mon Wed Fri · Smart`).
-  - Z prawej strony karty wbudowany wektorowy suwak ON/OFF (zielona pigułka `#3ddc97` z białym okrągłym pokrętłem `#ffffff` dla ON, ciemnoszara `#3a3a3c` dla OFF).
-* **Naprzemienne tła alarmów (zebra striping):** Różnicowanie tła kart (`#1c1c1e` vs `#26262e` w zależności od indeksu).
+### Krok 11: Ekran Wyzwania CAPTCHA (`captcha/progressive-base.js`)
+* **Eliminacja scrolla:** Dopasowanie canvasu do wysokości ekranu bez overflow (całość w 400 px).
+* **Naprawa paska postępu (progress bar):** Usunięcie zniekształceń `FILL_RECT`, poprawna reprezentacja 0% (brak sztucznego klocka przy starcie), czytelny tor i wypełnienie.
 
-### 2. Ekran Edycji Alarmu (`page/edit.page.js`)
-* **Usunięcie nagłówków sekcji:** Całkowite usunięcie tekstu `Edit Alarm` / `New Alarm` oraz nagłówków podmenu (`Wake Mode`, `Snooze`, `CAPTCHA Menu`).
-* **Jeden przycisk zapisu:** Usunięcie górnego zdublowanego przycisku `Save` i pozostawienie wyłącznie jednego głównego `Save` na dole formularza.
-* **Czysty start od góry:** Formularz zaczyna się bezpośrednio od pigułki czasu `[HH:MM]`.
+### Krok 12: Ekran Wyboru Czasu (`page/edit.page.js`)
+* Usunięcie nagłówka `Set Time`, usunięcie przycisków `Cancel` i `Confirm`.
+* Zamiana klawisza `C` na `⌫`, klawisz `OK` zatwierdza czas i wraca do edycji, swipe w prawo anuluje.
 
-### 3. Ekran Wyboru Czasu (`page/edit.page.js` - `renderTimePicker`)
-* **Usunięcie nagłówka i zbędnych akcji:** Usunięcie napisu `Set Time` oraz dolnych przycisków `Cancel` i `Confirm`.
-* **Backspace zamiast `C`:** Zamiana klawisza `C` na symbol usuwania `⌫`.
-* **Przycisk `OK` jako jedyne zatwierdzenie:** Klawisz `OK` na klawiaturze 3×4 bezpośrednio zatwierdza wybraną godzinę i minutę (`commitTimeSelection()`) i wraca do widoku edycji.
-* **Anulowanie gestem:** Powrót do edycji bez zapisu realizowany wyłącznie natywnym gestem przesunięcia w prawo (`GESTURE_RIGHT`).
-
-### 4. Ekran Narzędzi Deweloperskich (`page/diag.page.js`)
-* **Usunięcie przycisku `< Back`:** Zgodnie ze standardem Zepp OS powrót realizowany wyłącznie sprzętowym klawiszem zegarka i gestem `GESTURE_RIGHT`.
-* **Usunięcie przycisku `Back to top`:** Usunięcie sztucznego przycisku przewijania do góry (użytkownik przewija natywnie dotykiem lub koronką).
-
----
-
-## Procedura Jakościowa (Waterfall Dual Audit)
-Każdy krok musi przejść:
-1. `npm test` (250/250 testów zielonych).
-2. Audyt **CleanCodeReviewer** (`naming-guardrail`, brak martwego kodu, zwięzłość).
-3. Audyt **SecurityReviewer** (100% widgetów w `WidgetTracker`, zero wycieków, bezpieczne usuwanie listenerów).
-4. Weryfikację na symulatorze QEMU (`npm run sim:flash` + `npm run sim:shot`).
-5. Jawne zatwierdzenie użytkownika przed commitowaniem.
+### Krok 13: Dev Menu (`page/diag.page.js`)
+* Usunięcie ekranowego przycisku `< Back` (powrót gestem i przyciskiem fizycznym).
+* Usunięcie przycisku `Back to top`.

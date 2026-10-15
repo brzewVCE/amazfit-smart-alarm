@@ -199,6 +199,9 @@ dependencies.
 
 ## Community Inspiration & Benchmarks
 
+Full competitive teardown (store data, screenshots, feature matrix, borrow list):
+**[docs/inspiration.md](docs/inspiration.md)** — re-pull the data with `npm run inspo`.
+
 - **AlarmZone (Zepp OS App ID: 1100448)**:
   - Reddit announcement & discussion: [I built a better alarm app for Zepp OS, I promise you won't sleep through it](https://www.reddit.com/r/amazfit/comments/1rgq7hi/i_built_a_better_alarm_app_for_zepp_os_i_promise/) by developer `u/MarcDoria`
   - Follow-up user feedback thread: [I promised you'd wake up: 200+ of you are actively waking up with AlarmZone](https://www.reddit.com/r/amazfit/comments/1rmx7jj/i_promised_youd_wake_up_200_of_you_are_actively/)
@@ -208,6 +211,13 @@ dependencies.
     - **Community-driven ergonomics**: High-contrast, sleepy-friendly UI, dedicated vibration patterns, and customizable snooze intervals.
 
 ## Roadmap & Upcoming Features
+
+- [ ] **Math Wake Challenge (CAPTCHA)**: silent cognitive alternative to the Zombie Walk for
+  users who cannot walk or shake at 06:00. New `captcha/strategies/math.js` registered in
+  `captcha/registry.js` + picker row on `page/edit.page.js`. Borrowed as a *concept* from
+  AlarmZone - see docs/inspiration.md §4, item 1. Est. 2 h.
+- [ ] **Ring-screen readability pass**: giant `12/30` progress readout, uppercase challenge
+  headline, accent-colour feedback (orange = in progress, green = done). See docs/inspiration.md §2.
 
 - [ ] **Quick Access Watch Widget / Shortcut Card (Karta skrótów / Widget)**:
   - Add native Zepp OS secondary widget page (`widget` / `secondary-widget` in `app.json`), accessible by swiping sideways from the main watch face.

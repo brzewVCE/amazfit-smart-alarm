@@ -1,7 +1,7 @@
 import { createWidget, widget, align, text_style } from '@zos/ui'
 import { px } from '@zos/utils'
-import { COLOR, DESIGN_WIDTH, DESIGN_HEIGHT } from '../theme'
-import { getCenteredBounds } from '../layout'
+import { COLOR, DESIGN_WIDTH } from '../theme'
+import { getDevice, isRoundScreen, centerX } from '../layout'
 import { RingSkin } from './base'
 
 /**
@@ -17,43 +17,34 @@ export class ClassicRingSkin extends RingSkin {
     { timeStr, message, isWarning, snoozeMinutes, snoozeEnabled = true, onSnooze, onDismiss }
   ) {
     const { tracker } = ctx
+    const device = getDevice()
+    const deviceWidth = device.width || DESIGN_WIDTH
+    const deviceHeight = device.height || 450
+    const isRound = isRoundScreen()
 
-    // Background
+    // Background fitting exact device screen dimensions
     tracker.track(
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(0),
-        w: px(DESIGN_WIDTH),
-        h: px(DESIGN_HEIGHT),
+        w: px(deviceWidth),
+        h: px(deviceHeight),
         color: COLOR.background,
       })
     )
 
-    // Real-time clock display
+    // Status message at the top (e.g. "Wake up!")
+    const messageY = isRound ? 90 : 80
+    const messageHeight = 40
+    const messageWidth = isRound ? 320 : (deviceWidth - 32)
     tracker.track(
       createWidget(widget.TEXT, {
-        x: px(20),
-        y: px(140),
-        w: px(392),
-        h: px(100),
-        text: timeStr,
-        text_size: px(80),
-        color: COLOR.text,
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text_style: text_style.NONE,
-      })
-    )
-
-    // Wake / Status message
-    tracker.track(
-      createWidget(widget.TEXT, {
-        x: px(20),
-        y: px(250),
-        w: px(392),
-        h: px(65),
+        x: px(centerX(messageWidth, deviceWidth)),
+        y: px(messageY),
+        w: px(messageWidth),
+        h: px(messageHeight),
         text: message,
-        text_size: px(28),
+        text_size: px(isRound ? 24 : 22),
         color: isWarning ? COLOR.danger : COLOR.primary,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
@@ -61,19 +52,49 @@ export class ClassicRingSkin extends RingSkin {
       })
     )
 
+    // Real-time clock display: large, anchored directly above the action buttons
+    const buttonY = isRound ? 280 : 260
+    const timeTextSize = isRound ? 88 : 96
+    const timeHeight = isRound ? 100 : 110
+    const timeY = buttonY - timeHeight - 16
+    const timeWidth = isRound ? 360 : (deviceWidth - 16)
+    tracker.track(
+      createWidget(widget.TEXT, {
+        x: px(centerX(timeWidth, deviceWidth)),
+        y: px(timeY),
+        w: px(timeWidth),
+        h: px(timeHeight),
+        text: timeStr,
+        text_size: px(timeTextSize),
+        color: COLOR.text,
+        align_h: align.CENTER_H,
+        align_v: align.CENTER_V,
+        text_style: text_style.NONE,
+      })
+    )
+
+    const buttonHeight = 64
+
     if (snoozeEnabled !== false) {
-      // Snooze action button
+      // Two action buttons side by side (Snooze and Dismiss)
+      const buttonGap = 12
+      const totalButtonWidth = isRound ? 340 : (deviceWidth - 32)
+      const buttonWidth = Math.floor((totalButtonWidth - buttonGap) / 2)
+      const startX = centerX(totalButtonWidth, deviceWidth)
+
+      // Snooze action button (left side)
       tracker.track(
         createWidget(widget.BUTTON, {
-          x: px(40),
-          y: px(370),
-          w: px(160),
-          h: px(90),
+          x: px(startX),
+          y: px(buttonY),
+          w: px(buttonWidth),
+          h: px(buttonHeight),
           radius: px(20),
           normal_color: COLOR.surfaceAlt,
           press_color: COLOR.border,
           text: `Snooze ${snoozeMinutes}m`,
-          text_size: px(22),
+          text_size: px(20),
+          color: COLOR.text,
           click_func: onSnooze,
         })
       )
@@ -81,32 +102,34 @@ export class ClassicRingSkin extends RingSkin {
       // Dismiss action button (right side)
       tracker.track(
         createWidget(widget.BUTTON, {
-          x: px(232),
-          y: px(370),
-          w: px(160),
-          h: px(90),
+          x: px(startX + buttonWidth + buttonGap),
+          y: px(buttonY),
+          w: px(buttonWidth),
+          h: px(buttonHeight),
           radius: px(20),
           normal_color: COLOR.primary,
           press_color: COLOR.primaryDim,
           text: 'Dismiss',
-          text_size: px(26),
+          text_size: px(24),
+          color: COLOR.background,
           click_func: onDismiss,
         })
       )
     } else {
-      // Dismiss action button (centered, prominent when snooze is disabled)
-      const dismissBounds = getCenteredBounds(370, 90, 320)
+      // Dismiss action button (single, centered, prominent when snooze is disabled)
+      const dismissButtonWidth = isRound ? 300 : (deviceWidth - 48)
       tracker.track(
         createWidget(widget.BUTTON, {
-          x: px(dismissBounds.x),
-          y: px(370),
-          w: px(dismissBounds.w),
-          h: px(90),
-          radius: px(20),
+          x: px(centerX(dismissButtonWidth, deviceWidth)),
+          y: px(buttonY),
+          w: px(dismissButtonWidth),
+          h: px(buttonHeight),
+          radius: px(22),
           normal_color: COLOR.primary,
           press_color: COLOR.primaryDim,
           text: 'Dismiss',
-          text_size: px(28),
+          text_size: px(26),
+          color: COLOR.background,
           click_func: onDismiss,
         })
       )
@@ -115,23 +138,28 @@ export class ClassicRingSkin extends RingSkin {
 
   renderSuccess(ctx, { message = 'Great job!\nAlarm dismissed.' } = {}) {
     const { tracker } = ctx
+    const device = getDevice()
+    const deviceWidth = device.width || DESIGN_WIDTH
+    const deviceHeight = device.height || 450
+    const isRound = isRoundScreen()
 
     tracker.track(
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(0),
-        w: px(DESIGN_WIDTH),
-        h: px(DESIGN_HEIGHT),
+        w: px(deviceWidth),
+        h: px(deviceHeight),
         color: COLOR.background,
       })
     )
 
+    const messageWidth = isRound ? 320 : (deviceWidth - 32)
     tracker.track(
       createWidget(widget.TEXT, {
-        x: px(20),
-        y: px(200),
-        w: px(392),
-        h: px(100),
+        x: px(centerX(messageWidth, deviceWidth)),
+        y: px(isRound ? 160 : 140),
+        w: px(messageWidth),
+        h: px(120),
         text: message,
         text_size: px(32),
         color: COLOR.primary,

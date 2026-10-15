@@ -4,33 +4,29 @@ import {
   setPageBrightTime,
   pauseDropWristScreenOff,
 } from '@zos/display'
-import { COLOR, formatDuration, getCenteredBounds } from '../ui'
-import { SNOOZE_MINUTES, DEFAULT_SNOOZE_MINUTES } from '../alarm'
+import { COLOR, formatDuration, getCenteredBounds, getDevice, DESIGN_WIDTH, DESIGN_HEIGHT } from '../ui'
 import { CaptchaStrategy } from './base'
 
-function updateWidgetText(w, text) {
-  if (!w) return
+function updateWidgetText(targetWidget, text) {
+  if (!targetWidget) return
   try {
-    w.setProperty(prop.MORE, { text })
+    targetWidget.setProperty(prop.MORE, { text })
   } catch (e) {
     try {
-      w.setProperty(prop.TEXT, text)
+      targetWidget.setProperty(prop.TEXT, text)
     } catch (e2) {}
   }
 }
 
-function updateWidgetWidth(w, width, x, y, h) {
-  if (!w) return
+function updateWidgetWidth(targetWidget, width, x, y, height, radius = null) {
+  if (!targetWidget) return
+  const widgetProperties = { x: px(x), y: px(y), w: px(width), h: px(height) }
+  if (radius != null) widgetProperties.radius = px(radius)
   try {
-    w.setProperty(prop.MORE, {
-      x: px(x),
-      y: px(y),
-      w: px(width),
-      h: px(h),
-    })
+    targetWidget.setProperty(prop.MORE, widgetProperties)
   } catch (e) {
     try {
-      w.setProperty(prop.W, px(width))
+      targetWidget.setProperty(prop.W, px(width))
     } catch (e2) {}
   }
 }
@@ -67,6 +63,9 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._fillWidget = null
     this._timerWidget = null
     this._statusWidget = null
+
+    // Bar geometry cached for in-place fill resizing
+    this._barLayout = null
   }
 
   /**
@@ -126,6 +125,20 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
   }
 
   /**
+   * Computes fill width and clamped corner radius for the progress bar.
+   * Radius never exceeds half the fill width so tiny widths render as a
+   * rounded stub instead of a circular blob.
+   * @param {number} barWidth
+   * @returns {{ fillWidth: number, fillRadius: number }}
+   */
+  _getFillDimensions(barWidth) {
+    const progressRatio = this.getProgress()
+    const fillWidth = Math.min(barWidth, Math.max(0, Math.floor(barWidth * progressRatio)))
+    const fillRadius = Math.min(8, Math.max(0, Math.floor(fillWidth / 2)))
+    return { fillWidth, fillRadius }
+  }
+
+  /**
    * Starts the progressive challenge.
    * @param {Object} ctx
    */
@@ -135,8 +148,6 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._currentValue = 0
     this._targetValue = 1
     this._remainingSeconds = config.timeoutSec || 180
-    this._snoozeEnabled = ctx.alarm ? ctx.alarm.snooze !== false : true
-    this._snoozeMinutes = (ctx.alarm && ctx.alarm.snoozeMinutes) || DEFAULT_SNOOZE_MINUTES
     this._statusText = 'Sensor active'
     this._isFinished = false
     this._cleanedUp = false
@@ -166,22 +177,47 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     if (!this._ctx) return
     this._ctx.clearWidgets()
 
-    const headerBounds = getCenteredBounds(82, 36, 384)
-    const subBounds = getCenteredBounds(122, 26, 384)
-    const countBounds = getCenteredBounds(156, 78, 384)
-    const labelBounds = getCenteredBounds(238, 24, 384)
-    const barBounds = getCenteredBounds(274, 16, 340)
-    const timerBounds = getCenteredBounds(304, 32, 384)
-    const statusBounds = getCenteredBounds(342, 24, 384)
-    const snoozeBounds = getCenteredBounds(382, 64, 220)
+    const device = getDevice()
+    const deviceWidth = device.width || DESIGN_WIDTH
+    const deviceHeight = device.height || DESIGN_HEIGHT
+
+    // Bottom-anchored vertical stack: fits any device height without scrolling.
+    // Element heights (36+26+78+24+16+32+24 = 236) and the snooze offset are fixed;
+    // the 64px of inter-element padding compresses on short screens (bip5 380px)
+    // so the header never rises above the status-bar floor or past the subtitle.
+    const snoozeY = deviceHeight - 68
+    const headerFloor = 76
+    const padScale = Math.max(0, Math.min(1, (snoozeY - headerFloor - 236) / 64))
+    const scalePadding = (basePaddingPx) => Math.round(basePaddingPx * padScale)
+    const statusY = snoozeY - (24 + scalePadding(16))
+    const timerY = statusY - (32 + scalePadding(6))
+    const barY = timerY - (16 + scalePadding(14))
+    const labelY = barY - (24 + scalePadding(12))
+    const countY = labelY - (78 + scalePadding(4))
+    const subY = countY - (26 + scalePadding(8))
+    const headerY = subY - (36 + scalePadding(4))
+
+    // Clamp desired widths to the device so narrow screens (bip5 320px) keep x >= 16
+    const contentWidth = Math.min(384, deviceWidth - 32)
+    const barWidth = Math.min(340, deviceWidth - 32)
+    const headerBounds = getCenteredBounds(headerY, 36, contentWidth)
+    const subBounds = getCenteredBounds(subY, 26, contentWidth)
+    const countBounds = getCenteredBounds(countY, 78, contentWidth)
+    const labelBounds = getCenteredBounds(labelY, 24, contentWidth)
+    const barBounds = getCenteredBounds(barY, 16, barWidth)
+    const timerBounds = getCenteredBounds(timerY, 32, contentWidth)
+    const statusBounds = getCenteredBounds(statusY, 24, contentWidth)
+    const snoozeBounds = getCenteredBounds(snoozeY, 64, 220)
+
+    this._barLayout = { x: barBounds.x, y: barY, width: barBounds.w }
 
     // Background
     this._ctx.trackWidget(
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(0),
-        w: px(432),
-        h: px(514),
+        w: px(deviceWidth),
+        h: px(deviceHeight),
         color: COLOR.background,
       })
     )
@@ -190,7 +226,7 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._ctx.trackWidget(
       createWidget(widget.TEXT, {
         x: px(headerBounds.x),
-        y: px(82),
+        y: px(headerY),
         w: px(headerBounds.w),
         h: px(36),
         text: this.challengeTitle,
@@ -205,7 +241,7 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._ctx.trackWidget(
       createWidget(widget.TEXT, {
         x: px(subBounds.x),
-        y: px(122),
+        y: px(subY),
         w: px(subBounds.w),
         h: px(26),
         text: this.challengeSubtitle,
@@ -220,7 +256,7 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._counterWidget = this._ctx.trackWidget(
       createWidget(widget.TEXT, {
         x: px(countBounds.x),
-        y: px(156),
+        y: px(countY),
         w: px(countBounds.w),
         h: px(78),
         text: this.getCounterText(),
@@ -235,7 +271,7 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._ctx.trackWidget(
       createWidget(widget.TEXT, {
         x: px(labelBounds.x),
-        y: px(238),
+        y: px(labelY),
         w: px(labelBounds.w),
         h: px(24),
         text: this.unitLabel,
@@ -246,29 +282,33 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
       })
     )
 
-    // Progress bar track
+    // Progress bar track as BUTTON: emulator FILL_RECT renders radius >= h/2 as a
+    // small pill (same artifact as the switch knob), BUTTON keeps full-width rounding
     this._ctx.trackWidget(
-      createWidget(widget.FILL_RECT, {
+      createWidget(widget.BUTTON, {
         x: px(barBounds.x),
-        y: px(274),
+        y: px(barY),
         w: px(barBounds.w),
         h: px(16),
         radius: px(8),
-        color: COLOR.surfaceAlt,
+        normal_color: COLOR.surfaceAlt,
+        press_color: COLOR.surfaceAlt,
+        click_func: () => {},
       })
     )
 
-    // Progress bar fill
-    const progress = this.getProgress()
-    const fillW = Math.max(16, Math.floor(barBounds.w * progress))
+    // Progress bar fill: BUTTON for the same rounded-rect reason as the track
+    const fillDims = this._getFillDimensions(barBounds.w)
     this._fillWidget = this._ctx.trackWidget(
-      createWidget(widget.FILL_RECT, {
+      createWidget(widget.BUTTON, {
         x: px(barBounds.x),
-        y: px(274),
-        w: px(fillW),
+        y: px(barY),
+        w: px(fillDims.fillWidth),
         h: px(16),
-        radius: px(8),
-        color: COLOR.primary,
+        radius: px(fillDims.fillRadius),
+        normal_color: COLOR.primary,
+        press_color: COLOR.primary,
+        click_func: () => {},
       })
     )
 
@@ -276,7 +316,7 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._timerWidget = this._ctx.trackWidget(
       createWidget(widget.TEXT, {
         x: px(timerBounds.x),
-        y: px(304),
+        y: px(timerY),
         w: px(timerBounds.w),
         h: px(32),
         text: this.getTimerText(),
@@ -291,7 +331,7 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._statusWidget = this._ctx.trackWidget(
       createWidget(widget.TEXT, {
         x: px(statusBounds.x),
-        y: px(342),
+        y: px(statusY),
         w: px(statusBounds.w),
         h: px(24),
         text: this._statusText,
@@ -302,8 +342,8 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
       })
     )
 
-    // Snooze button delegated to generic base implementation
-    this.renderSnoozeButton(this._ctx, snoozeBounds)
+    // Snooze button delegated to generic base implementation (y from computed layout)
+    this.renderSnoozeButton(this._ctx, { x: snoozeBounds.x, y: snoozeY, w: snoozeBounds.w, h: 64 })
   }
 
   _updateChallengeUI() {
@@ -311,10 +351,18 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
 
     updateWidgetText(this._counterWidget, this.getCounterText())
 
-    const barBounds = getCenteredBounds(274, 16, 340)
-    const progress = this.getProgress()
-    const fillW = Math.max(16, Math.floor(barBounds.w * progress))
-    updateWidgetWidth(this._fillWidget, fillW, barBounds.x, 274, 16)
+    const barLayout = this._barLayout
+    if (barLayout) {
+      const fillDims = this._getFillDimensions(barLayout.width)
+      updateWidgetWidth(
+        this._fillWidget,
+        fillDims.fillWidth,
+        barLayout.x,
+        barLayout.y,
+        16,
+        fillDims.fillRadius
+      )
+    }
 
     updateWidgetText(this._timerWidget, this.getTimerText())
     updateWidgetText(this._statusWidget, this._statusText)
@@ -393,5 +441,6 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     this._fillWidget = null
     this._timerWidget = null
     this._statusWidget = null
+    this._barLayout = null
   }
 }

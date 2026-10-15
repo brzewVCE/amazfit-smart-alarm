@@ -88,7 +88,8 @@ export function getSafeWidth(
   const dWidth = defaultWidth != null ? defaultWidth : Math.min(384, cWidth - 32)
 
   if (!isRoundScreen()) {
-    return dWidth
+    // Square screens: never exceed the physical width minus side margins.
+    return Math.max(160, Math.min(dWidth, cWidth - 16))
   }
 
   const radius = cWidth / 2

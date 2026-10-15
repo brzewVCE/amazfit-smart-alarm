@@ -1,9 +1,10 @@
 import { createWidget, widget, align, text_style } from '@zos/ui'
-import { back } from '@zos/router'
+import { push, back } from '@zos/router'
 import { px } from '@zos/utils'
 import { getDeviceInfo } from '@zos/device'
 import { Vibrator, VIBRATOR_SCENE_TIMER } from '@zos/sensor'
 import { setScrollMode, scrollTo, SCROLL_MODE_FREE } from '@zos/page'
+import { onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
 import {
   getLogs,
   clearLogs,
@@ -11,11 +12,13 @@ import {
   formatLogsForQr,
   reconcileTimers,
   clearAllAlarms,
+  getAlarms,
+  upsertAlarm,
   APP_VERSION,
   APP_BUILD_CODE,
   APP_BUILD_DATE,
 } from '../alarm'
-import { COLOR, WidgetTracker, isRoundScreen } from '../ui'
+import { COLOR, WidgetTracker, isRoundScreen, getCenteredBounds } from '../ui'
 
 Page({
   state: {
@@ -27,18 +30,61 @@ Page({
   },
 
   onInit() {
+    this._isDestroyed = false
+    this._isExiting = false
+    if (this.state) {
+      this.state.viewMode = 'menu'
+      this.state.pageIdx = 0
+    }
     this.enableScrolling()
+    try {
+      if (typeof onGesture === 'function') {
+        const targetRightGesture = typeof GESTURE_RIGHT !== 'undefined' ? GESTURE_RIGHT : 4
+        this._gestureCallback = (gestureEvent) => {
+          try {
+            if (this._isDestroyed || this._isExiting || !this.state) {
+              return false
+            }
+            if (gestureEvent === targetRightGesture) {
+              if (this.state.viewMode === 'qr') {
+                this.state.viewMode = 'menu'
+                this.resetViewport()
+                this.render()
+                return true
+              }
+              this._isExiting = true
+              back()
+              return true
+            }
+            return false
+          } catch (callbackError) {
+            return false
+          }
+        }
+        onGesture({ callback: this._gestureCallback })
+      }
+    } catch (gestureError) {}
   },
 
   build() {
     this.enableScrolling()
+    this.resetViewport()
     this.render()
+  },
+
+  resetViewport() {
+    try {
+      scrollTo({ y: 0, animated: false })
+    } catch (firstError) {
+      try {
+        scrollTo({ y: 0 })
+      } catch (fallbackError) {}
+    }
   },
 
   onShow() {
     // Page already built and rendered, prevent redundant re-renders
   },
-
   enableScrolling() {
     try {
       setScrollMode({
@@ -84,35 +130,18 @@ Page({
     const isRound = isRoundScreen()
     let y = isRound ? 84 : 64
 
-    // Top Header: Back Button and Page Title on the same row
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(16),
-        y: px(y),
-        w: px(96),
-        h: px(44),
-        radius: px(22),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: '< Back',
-        text_size: px(18),
-        color: COLOR.textDim,
-        click_func: () => {
-          back()
-        },
-      })
-    )
-
+    // Top Header: Page Title centered on round, left-aligned on square
+    const titleBounds = getCenteredBounds(y, 44, isRound ? 320 : (dev.width - 32))
     this.track(
       createWidget(widget.TEXT, {
-        x: px(120),
+        x: px(titleBounds.x),
         y: px(y),
-        w: px(254),
+        w: px(titleBounds.w),
         h: px(44),
         text: 'Dev Menu & Logs',
-        text_size: px(23),
+        text_size: px(24),
         color: COLOR.primary,
-        align_h: align.LEFT,
+        align_h: isRound ? align.CENTER_H : align.LEFT,
         align_v: align.CENTER_V,
         text_style: text_style.NONE,
       })
@@ -226,7 +255,40 @@ Page({
     )
 
     y += 52
-
+    // Actions: Test Alarm Ringing Screen
+    this.track(
+      createWidget(widget.BUTTON, {
+        x: px(16),
+        y: px(y),
+        w: px(358),
+        h: px(44),
+        radius: px(22),
+        normal_color: COLOR.surface,
+        press_color: COLOR.surfaceAlt,
+        text: '🔔 Test Ringing Screen',
+        text_size: px(18),
+        color: COLOR.primary,
+        click_func: () => {
+          const app = typeof getApp === 'function' ? getApp() : null
+          const globalData = app ? (app.globalData || app._options?.globalData) : null
+          const alarmList = getAlarms()
+          let targetAlarm = alarmList.find((a) => a.enabled) || alarmList[0]
+          if (!targetAlarm) {
+            targetAlarm = { id: 1, hour: 7, minute: 30, days: 127, enabled: true, smart: false, snooze: true, snoozeMinutes: 10 }
+            upsertAlarm(targetAlarm)
+          } else if (!targetAlarm.enabled) {
+            targetAlarm.enabled = true
+            upsertAlarm(targetAlarm)
+          }
+          const serializedRingParams = JSON.stringify({ id: targetAlarm.id, mode: 'final' })
+          if (globalData) {
+            globalData.wakeParams = { id: targetAlarm.id, mode: 'final' }
+          }
+          push({ url: 'page/ring.page', params: serializedRingParams })
+        },
+      })
+    )
+    y += 52
     // Actions Row 2b: Clear All Alarms (safeguard for stuck ghost alarms)
     this.track(
       createWidget(widget.BUTTON, {
@@ -265,6 +327,7 @@ Page({
         click_func: () => {
           this.state.viewMode = 'qr'
           this.state.pageIdx = 0
+          this.resetViewport()
           this.render()
         },
       })
@@ -290,30 +353,7 @@ Page({
       })
     )
 
-    y += 56
-
-    // Scroll to Top button at the end of the scrollable page
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(16),
-        y: px(y),
-        w: px(358),
-        h: px(46),
-        radius: px(23),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: '⬆ Back to Top',
-        text_size: px(18),
-        color: COLOR.primary,
-        click_func: () => {
-          try {
-            scrollTo({ y: 0 })
-          } catch (e) {}
-        },
-      })
-    )
-
-    y += 60
+    y += 40
   },
 
   renderQrView() {
@@ -327,37 +367,20 @@ Page({
     const isRound = isRoundScreen()
     const topY = isRound ? 72 : 52
 
-    // Header: Back to Menu and Title
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(16),
-        y: px(topY),
-        w: px(96),
-        h: px(40),
-        radius: px(20),
-        normal_color: COLOR.surface,
-        press_color: COLOR.surfaceAlt,
-        text: '< Back',
-        text_size: px(18),
-        color: COLOR.textDim,
-        click_func: () => {
-          this.state.viewMode = 'menu'
-          this.render()
-        },
-      })
-    )
-
+    // Header: Title centered on round, left-aligned on square
+    const titleBounds = getCenteredBounds(topY, 40, isRound ? 320 : (dev.width - 32))
     this.track(
       createWidget(widget.TEXT, {
-        x: px(120),
+        x: px(titleBounds.x),
         y: px(topY),
-        w: px(254),
+        w: px(titleBounds.w),
         h: px(40),
         text: 'Export Logs',
         text_size: px(22),
         color: COLOR.primary,
-        align_h: align.LEFT,
+        align_h: isRound ? align.CENTER_H : align.LEFT,
         align_v: align.CENTER_V,
+        text_style: text_style.NONE,
       })
     )
 
@@ -513,6 +536,13 @@ Page({
   },
 
   onDestroy() {
+    this._isDestroyed = true
+    this._gestureCallback = null
+    try {
+      if (typeof offGesture === 'function') {
+        offGesture()
+      }
+    } catch (gestureError) {}
     if (this.state.testTimer) {
       clearTimeout(this.state.testTimer)
       this.state.testTimer = null

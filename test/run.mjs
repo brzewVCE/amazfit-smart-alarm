@@ -78,6 +78,8 @@ const byText = (prefix) =>
     (w) =>
       typeof w._opts.text === 'string' && w._opts.text.startsWith(prefix)
   )
+const byExactText = (text) =>
+  uiMock.__mock.created.find((w) => w._opts.text === text)
 const allByType = (type) => uiMock.__mock.created.filter((w) => w._type === type)
 const allButtons = () =>
   uiMock.__mock.created.filter((w) => w._type === 'WIDGET_BUTTON')
@@ -162,27 +164,30 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   ok(timeButton !== undefined, 'time button shows the current HH:MM')
   timeButton._opts.click_func()
   ok(editPage.state.mode === 'time', 'tapping the time button opens custom time picker')
-  ok(byText('Set Time') !== undefined, 'time picker title is rendered')
-  ok(byText('Confirm') !== undefined && byText('Cancel') !== undefined, 'Confirm and Cancel buttons are rendered')
+  ok(byText('Set Time') === undefined, 'time picker has no title header')
+  ok(byText('Confirm') === undefined && byText('Cancel') === undefined, 'time picker has no separate Confirm/Cancel row (OK key confirms)')
 
-  // Set minute using :30 preset and hour to 7
-  const preset30 = byText(':30')
-  ok(preset30 !== undefined, 'minute preset :30 is rendered')
-  preset30._opts.click_func()
-  ok(editPage.state.tempMinute === 30, 'clicking preset :30 sets tempMinute to 30')
-
-  // Verify normalized Digit Pad 3x4 is rendered
+  // Verify Digit Pad 3x4 with DEL and OK keys is rendered
   ok(byText('1') !== undefined && byText('9') !== undefined, 'digit pad numeric keys are rendered')
-  ok(byText('C') !== undefined && byText('OK') !== undefined, 'digit pad clear and OK action keys are rendered')
+  ok(byText('DEL') !== undefined && byText('OK') !== undefined, 'digit pad backspace and OK action keys are rendered')
+  ok(byExactText(':30') !== undefined, 'quick minute presets are rendered in the picker')
 
-  // Test digit input: select hour and click digit 7
+  // Test digit input: hour field, type 7 (auto-advances), DEL, then minute 30
   editPage.state.timeEditField = 'hour'
   editPage.state.tempHour = 0
-  byText('7')._opts.click_func()
+  editPage.state.tempMinute = 0
+  byExactText('7')._opts.click_func()
   ok(editPage.state.tempHour === 7, 'clicking digit 7 on keypad updates tempHour to 7')
+  ok(editPage.state.timeEditField === 'minute', 'digit 7 in the hour field auto-advances to the minute field')
+  byExactText('3')._opts.click_func()
+  byExactText('DEL')._opts.click_func()
+  ok(editPage.state.tempMinute === 0, 'DEL shifts the minute value right (3 -> 0)')
+  byExactText('3')._opts.click_func()
+  byExactText('0')._opts.click_func()
+  ok(editPage.state.tempMinute === 30, 'typing 3 then 0 sets tempMinute to 30')
 
   // Test OK on digit pad saves time and exits
-  byText('OK')._opts.click_func()
+  byExactText('OK')._opts.click_func()
   ok(editPage.state.mode === 'settings', 'OK on digit pad returns to settings screen')
   ok(editPage.state.alarm.hour === 7 && editPage.state.alarm.minute === 30, 'digit pad selection updates alarm hour and minute')
   // Open Wake Mode menu from the settings screen
@@ -337,6 +342,14 @@ console.log('\n5. page/ring.page.js: alarm fires at exact time and enters Zombie
   ok(alarmMock.__mock.active.size === 3, 'Zombie Walk arms a fallback timer for timeout failure')
   ok(byText('ZOMBIE WALK') !== undefined, 'Zombie Walk title is displayed')
   ok(byText('0 / 30') !== undefined, 'initial 0 / 30 steps is displayed')
+
+  // Progress bar: empty track visible, fill starts at zero width, nothing overflows the screen
+  const created = uiMock.__mock.created
+  const barTrack = created.find((w) => w._opts.h === 16 && w._opts.w === 340)
+  ok(barTrack !== undefined && barTrack._type === 'WIDGET_BUTTON', 'progress bar track is a full-width BUTTON (emulator FILL_RECT clips rounded pills)')
+  const barFill = created.find((w) => w._opts.h === 16 && w._opts.w === 0)
+  ok(barFill !== undefined, 'progress bar fill starts at zero width so the empty track stays visible')
+  ok(created.every((w) => (w._opts.y ?? 0) + (w._opts.h ?? 0) <= 450), 'no CAPTCHA widget overflows the 450px screen (no scrolling)')
 
   // Simulate walking 30 steps via the Step sensor's registered onChange callback
   sensorMock.__mock.steps.current = 130 // started at 100, +30 steps
@@ -649,6 +662,87 @@ console.log('\n11. ui/layout.js: responsive screen adaptation (Approach A)')
   deviceMock.__mock.reset()
 }
 
+console.log('\n11b. captcha/progressive-base.js: bip5 320x380 stack fits without negative coords')
+{
+  const { ProgressiveChallengeStrategy } = await import('../captcha/progressive-base.js')
+  const { resetDeviceCache: resetBip5Cache } = await import('../ui/layout.js')
+  resetBip5Cache()
+  deviceMock.__mock.screenShape = deviceMock.SCREEN_SHAPE_SQUARE
+  deviceMock.__mock.width = 320
+  deviceMock.__mock.height = 380
+  uiMock.__mock.reset()
+
+  class Bip5MockStrategy extends ProgressiveChallengeStrategy {
+    constructor() {
+      super('bip5_mock', 'Bip5 Mock', { title: 'BIP5 TEST', subtitle: 'fit check', unitLabel: 'units' })
+    }
+  }
+  const bip5Strategy = new Bip5MockStrategy()
+  const bip5WidgetList = []
+  bip5Strategy._ctx = {
+    trackWidget: (widgetInstance) => { bip5WidgetList.push(widgetInstance); return widgetInstance },
+    clearWidgets: () => {},
+    alarm: {},
+    config: {},
+  }
+  bip5Strategy._buildChallengeUI()
+
+  ok(bip5WidgetList.length > 0, 'bip5 challenge UI renders widgets')
+  ok(bip5WidgetList.every((widgetInstance) => (widgetInstance._opts.x ?? 0) >= 0), 'no CAPTCHA widget uses negative x on bip5 320px width')
+  ok(bip5WidgetList.every((widgetInstance) => (widgetInstance._opts.x ?? 0) + (widgetInstance._opts.w ?? 0) <= 320), 'no CAPTCHA widget overflows the 320px bip5 width')
+  ok(bip5WidgetList.every((widgetInstance) => (widgetInstance._opts.y ?? 0) + (widgetInstance._opts.h ?? 0) <= 380), 'no CAPTCHA widget overflows the 380px bip5 screen')
+  const bip5HeaderWidget = bip5WidgetList.find((widgetInstance) => widgetInstance._opts.text === 'BIP5 TEST')
+  const bip5SubtitleWidget = bip5WidgetList.find((widgetInstance) => widgetInstance._opts.text === 'fit check')
+  ok(bip5HeaderWidget._opts.y >= 76, 'header respects the 76px status-bar safe floor on bip5')
+  ok(bip5HeaderWidget._opts.y < bip5SubtitleWidget._opts.y, 'header stays above the subtitle after padding compression')
+
+  // Track and fill render as BUTTON (emulator FILL_RECT clips rounded pills)
+  const bip5BarTrack = bip5WidgetList.find((widgetInstance) => widgetInstance._opts.h === 16 && widgetInstance._opts.w === 288)
+  ok(bip5BarTrack !== undefined && bip5BarTrack._type === 'WIDGET_BUTTON', 'bip5 progress track is a full-width BUTTON')
+  const bip5BarFill = bip5WidgetList.find((widgetInstance) => widgetInstance._opts.h === 16 && bip5BarTrack !== widgetInstance && widgetInstance._opts.w === 0)
+  ok(bip5BarFill !== undefined && bip5BarFill._type === 'WIDGET_BUTTON', 'bip5 progress fill starts at zero width as a BUTTON')
+
+  // Dynamic fill resize: half progress widens the fill with a clamped radius
+  bip5Strategy._currentValue = 0
+  bip5Strategy._targetValue = 100
+  bip5Strategy.updateProgress({ current: 50 })
+  ok(bip5BarFill._opts.w === 144, 'fill width tracks 50% progress on the 288px bip5 bar')
+  ok(bip5BarFill._opts.radius === 8, 'fill radius clamps to 8 at half width')
+  bip5Strategy.updateProgress({ current: 6 })
+  ok(bip5BarFill._opts.w === 17 && bip5BarFill._opts.radius === 8, 'fill radius stays clamped at half width for small fills')
+  bip5Strategy.cleanup(true)
+  ok(bip5Strategy._barLayout === null, 'cleanup releases the cached bar layout')
+
+  resetBip5Cache()
+  deviceMock.__mock.reset()
+}
+
+console.log('\n11c. page/edit.page.js: time picker keypad fits bip5 320x380 square')
+{
+  const { resetDeviceCache: resetBip5Cache } = await import('../ui/layout.js')
+  resetAllMocks()
+  resetBip5Cache()
+  deviceMock.__mock.screenShape = deviceMock.SCREEN_SHAPE_SQUARE
+  deviceMock.__mock.width = 320
+  deviceMock.__mock.height = 380
+
+  editPage.onInit('id=0')
+  editPage.build()
+  const bip5TimeButton = uiMock.__mock.created.find((w) => /^\d\d:\d\d$/.test(w._opts.text))
+  bip5TimeButton._opts.click_func()
+  ok(editPage.state.mode === 'time', 'time picker opens on bip5')
+
+  const bip5PickerWidgets = uiMock.__mock.created.filter((w) => w._type === 'WIDGET_BUTTON')
+  ok(bip5PickerWidgets.length > 0, 'bip5 time picker renders keypad buttons')
+  ok(bip5PickerWidgets.every((w) => (w._opts.x ?? 0) >= 0), 'no time picker key uses negative x on 320px square')
+  ok(bip5PickerWidgets.every((w) => (w._opts.x ?? 0) + (w._opts.w ?? 0) <= 320), 'no time picker key overflows the 320px square width')
+  ok(bip5PickerWidgets.every((w) => (w._opts.w ?? 0) > 0 && (w._opts.h ?? 0) > 0), 'every time picker key has positive size on bip5')
+
+  editPage.onDestroy && editPage.onDestroy()
+  resetBip5Cache()
+  deviceMock.__mock.reset()
+}
+
 console.log('\n12. utils/anti-exit.js: Strict Lock hardware button and gesture interception')
 {
   interactionMock.__mock.reset()
@@ -735,8 +829,12 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   const { reconcileTimers } = await import('../alarm/scheduler.js')
   const { formatLogsForQr } = await import('../alarm/diagnostics.js')
   uiMock.__mock.reset()
+  interactionMock.__mock.reset()
+  diagPage.onInit()
+  ok(interactionMock.__mock.gestureCallback !== null, 'diagPage registers onGesture callback')
   diagPage.build()
   ok(byText('Dev Menu & Logs') !== undefined, 'diag.page.js renders Dev Menu title')
+  ok(byText('< Back') === undefined, 'on-screen < Back button is removed from Dev Menu header')
   ok(
     pageMock.__mock.calls.some((c) => c.fn === 'setScrollMode' && c.options?.mode === pageMock.SCROLL_MODE_FREE),
     'diag.page.js enables SCROLL_MODE_FREE'
@@ -750,7 +848,7 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   ok(byText('Test Vibrator') !== undefined, 'diag.page.js renders vibration test button')
   ok(byText('Clear Logs') !== undefined, 'diag.page.js renders clear logs button')
   ok(byText('🔄 Reconcile Timers') !== undefined, 'diag.page.js renders reconcile timers button')
-  ok(byText('⬆ Back to Top') !== undefined, 'diag.page.js renders scroll to top button')
+  ok(byText('⬆ Back to Top') === undefined, '⬆ Back to Top button is removed in favor of native crown/touch scroll')
 
   // Verify dedicated Export Logs button is rendered
   const exportBtn = byText('📱 Export Logs (QR Code)')
@@ -767,23 +865,29 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   ok(qrWidget._opts.content.length <= 120, 'QR payload strictly obeys 120-byte safety clamp')
   ok(qrWidget._opts.bg_x !== undefined && qrWidget._opts.bg_y !== undefined, 'QR code has explicitly aligned background coordinates')
 
-  // Click < Back on QR view to return to menu
-  const qrBackBtn = byText('< Back')
-  ok(qrBackBtn !== undefined, 'QR view has < Back button')
-  qrBackBtn._opts.click_func()
-  ok(byText('Dev Menu & Logs') !== undefined, 'returns cleanly to Dev Menu')
-
+  // Verify < Back button is removed in QR view and GESTURE_RIGHT returns to menu
+  ok(byText('< Back') === undefined, 'dedicated QR view has no on-screen < Back button')
+  interactionMock.__mock.triggerGesture(interactionMock.GESTURE_RIGHT)
+  ok(byText('Dev Menu & Logs') !== undefined, 'GESTURE_RIGHT in QR view returns cleanly to Dev Menu')
   // Verify formatLogsForQr helper unit behavior
   const formattedEmpty = formatLogsForQr([])
   ok(formattedEmpty.totalPages === 1 && formattedEmpty.content.includes('No events logged'), 'formatLogsForQr handles empty logs')
   const formattedFull = formatLogsForQr(logs, { mode: { available: true, dnd: false, sleep: false }, osAlarmIds: [1] }, 0, 4)
   ok(formattedFull.totalPages >= 1 && formattedFull.content.length <= 120, 'formatLogsForQr formats compact system mode and timers within clamp')
-
-  // Test scroll to top button
-  const topBtn = byText('⬆ Back to Top')
-  topBtn._opts.click_func()
-  ok(pageMock.__mock.calls.some((c) => c.fn === 'scrollTo' && c.options?.y === 0), 'scroll to top button calls scrollTo(0)')
-
+  // Test Test Ringing Screen button
+  routerMock.__mock.reset()
+  const testRingBtn = byText('🔔 Test Ringing Screen')
+  ok(testRingBtn !== undefined, 'diag.page.js renders Test Ringing Screen button')
+  testRingBtn._opts.click_func()
+  ok(
+    routerMock.__mock.calls.some((c) => c.fn === 'push' && c.opts?.url === 'page/ring.page'),
+    'Test Ringing Screen pushes to ring page'
+  )
+  currentApp._options.globalData.wakeParams = null
+  // Test right gesture on Dev Menu calls router back()
+  routerMock.__mock.reset()
+  interactionMock.__mock.triggerGesture(interactionMock.GESTURE_RIGHT)
+  ok(routerMock.__mock.calls.some((c) => c.fn === 'back'), 'GESTURE_RIGHT on Dev Menu calls router back()')
   // Test vibration button triggers vibrator with VIBRATOR_SCENE_TIMER
   sensorMock.__mock.reset()
   const testVibBtn = byText('Test Vibrator')
@@ -807,7 +911,11 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   const reconcileBtn = byText('🔄 Reconcile Timers')
   reconcileBtn._opts.click_func()
   ok(alarmMock.__mock.active.size > 0, 'reconcile timers button successfully re-arms enabled alarms')
-
+  // Teardown lifecycle verification
+  diagPage.onDestroy()
+  ok(interactionMock.__mock.calls.some((c) => c.fn === 'offGesture'), 'diagPage.onDestroy invokes offGesture')
+  ok(diagPage._gestureCallback === null, 'diagPage._gestureCallback is nulled out on destroy')
+  ok(diagPage.state.testTimer === null, 'diagPage testTimer is cleared on destroy')
   // app.js onCreate also automatically runs reconcileTimers
   alarmMock.__mock.reset()
   appDef.onCreate(null)

@@ -17,7 +17,7 @@ import {
   SNOOZE_OPTIONS,
   DEFAULT_SNOOZE_MINUTES,
 } from '../alarm'
-import { COLOR, formatTime, WidgetTracker, getCenteredBounds, getSafeWidth, centerX, isRoundScreen, getDevice, DESIGN_WIDTH } from '../ui'
+import { COLOR, formatTime, WidgetTracker, getCenteredBounds, centerX, isRoundScreen, getDevice, DESIGN_WIDTH, DESIGN_HEIGHT } from '../ui'
 import { getCaptcha, getAvailableCaptchas } from '../captcha'
 
 function parseParams(params) {
@@ -147,30 +147,6 @@ Page({
     this.render()
   },
 
-  /**
-   * Renders a native Zepp OS title bar respecting round and rectangular displays.
-   */
-  renderHeader(y, title) {
-    const isRound = isRoundScreen()
-    const headerHeight = 44
-    const titleBounds = getCenteredBounds(y, headerHeight, isRound ? 320 : 380)
-
-    this.track(
-      createWidget(widget.TEXT, {
-        x: px(titleBounds.x),
-        y: px(y),
-        w: px(titleBounds.w),
-        h: px(headerHeight),
-        text: title,
-        text_size: px(26),
-        color: COLOR.textDim,
-        align_h: isRound ? align.CENTER_H : align.LEFT,
-        align_v: align.CENTER_V,
-      })
-    )
-
-    return headerHeight
-  },
   handleKeypadDigit(digit) {
     if (this.state.timeEditField === 'hour') {
       const nextHour = this.state.tempHour * 10 + digit
@@ -190,7 +166,7 @@ Page({
     this.render()
   },
 
-  handleKeypadClear() {
+  handleKeypadBackspace() {
     if (this.state.timeEditField === 'hour') {
       this.state.tempHour = Math.floor(this.state.tempHour / 10)
     } else {
@@ -304,29 +280,19 @@ Page({
     }
   },
 
-  setTempHour(h) {
-    this.state.tempHour = ((h % 24) + 24) % 24
-    this.render()
-  },
-
-  setTempMinute(m) {
-    this.state.tempMinute = ((m % 60) + 60) % 60
-    this.render()
-  },
 
   renderTimePicker() {
     const pad = (n) => String(n).padStart(2, '0')
     const isRound = isRoundScreen()
     const deviceWidth = getDevice().width || DESIGN_WIDTH
-    let y = isRound ? 64 : 56
+    const deviceHeight = getDevice().height || DESIGN_HEIGHT
+    let y = isRound ? 44 : 56
 
-    y += this.renderHeader(y, 'Set Time') + 12
-
-    // Digital display of Hour and Minute
-    const displayBtnW = 140
+    // Digital display [HH] : [MM], clamped to the round safe chord
+    const displayBounds = getCenteredBounds(y, 76, 320, deviceWidth, deviceHeight)
     const colonW = 40
-    const totalDisplayW = 2 * displayBtnW + colonW
-    const displayStartX = centerX(totalDisplayW, deviceWidth)
+    const displayBtnW = Math.floor((displayBounds.w - colonW) / 2)
+    const displayStartX = centerX(2 * displayBtnW + colonW, deviceWidth)
 
     this.state.hourWidget = this.track(
       createWidget(widget.BUTTON, {
@@ -382,72 +348,83 @@ Page({
     y += 76 + 10
 
     // Quick minute presets (:00, :15, :30, :45)
-    const presets = [
-      { label: ':00', val: 0 },
-      { label: ':15', val: 15 },
-      { label: ':30', val: 30 },
-      { label: ':45', val: 45 },
+    const presetGap = 8
+    const presetBounds = getCenteredBounds(y, 44, 360, deviceWidth, deviceHeight)
+    const presetW = Math.floor((presetBounds.w - 3 * presetGap) / 4)
+    const presetStartX = centerX(4 * presetW + 3 * presetGap, deviceWidth)
+    const presetList = [
+      { label: ':00', minuteValue: 0 },
+      { label: ':15', minuteValue: 15 },
+      { label: ':30', minuteValue: 30 },
+      { label: ':45', minuteValue: 45 },
     ]
-    const preW = 86
-    const preGap = 8
-    const totalPreW = 4 * preW + 3 * preGap
-    const preStartX = centerX(totalPreW, deviceWidth)
-    presets.forEach((p, i) => {
+    presetList.forEach((preset, colIndex) => {
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(preStartX + i * (preW + preGap)),
+          x: px(presetStartX + colIndex * (presetW + presetGap)),
           y: px(y),
-          w: px(preW),
+          w: px(presetW),
           h: px(44),
           radius: px(14),
           normal_color: COLOR.surface,
           press_color: COLOR.primaryDim,
-          text: p.label,
+          text: preset.label,
           text_size: px(22),
-          click_func: () => this.setTempMinute(p.val),
+          click_func: () => {
+            this.state.tempMinute = preset.minuteValue
+            this.state.timeEditField = 'minute'
+            this.render()
+          },
         })
       )
     })
     y += 44 + 12
 
-    // Unified Digit Pad 3x4: [1][2][3], [4][5][6], [7][8][9], [C][0][OK]
+    // Digit Pad 3x4: [1][2][3], [4][5][6], [7][8][9], [DEL][0][OK]
+    // Uniform key size for every row: the grid width is clamped by the
+    // bottom row's safe chord so DEL/0/OK match the digit keys.
+    const keyGap = 10
+    const bottomPad = 14
+    const keyHeight = Math.min(
+      48,
+      Math.floor((deviceHeight - y - bottomPad - 3 * keyGap) / 4)
+    )
+    const lastRowY = y + 3 * (keyHeight + keyGap)
+    const gridBounds = getCenteredBounds(lastRowY, keyHeight, 360, deviceWidth, deviceHeight)
+    const keyWidth = Math.floor((gridBounds.w - 2 * keyGap) / 3)
+    const gridStartX = centerX(3 * keyWidth + 2 * keyGap, deviceWidth)
     const keypadRowList = [
       ['1', '2', '3'],
       ['4', '5', '6'],
       ['7', '8', '9'],
-      ['C', '0', 'OK'],
+      ['DEL', '0', 'OK'],
     ]
-    const keyWidth = 110
-    const keyHeight = 48
-    const keyGap = 10
-    const totalKeypadW = 3 * keyWidth + 2 * keyGap
-    const keypadStartX = centerX(totalKeypadW, deviceWidth)
-
-    keypadRowList.forEach((row) => {
-      row.forEach((keyLabel, colIndex) => {
-        const keyX = keypadStartX + colIndex * (keyWidth + keyGap)
+    let rowY = y
+    keypadRowList.forEach((keyLabelList) => {
+      keyLabelList.forEach((keyLabel, colIndex) => {
+        const keyX = gridStartX + colIndex * (keyWidth + keyGap)
         const isConfirmKey = keyLabel === 'OK'
-        const isClearKey = keyLabel === 'C'
+        const isBackspaceKey = keyLabel === 'DEL'
         const normalColor = isConfirmKey ? COLOR.primary : COLOR.surfaceAlt
         const pressColor = isConfirmKey ? COLOR.primaryDim : COLOR.border
 
         this.track(
           createWidget(widget.BUTTON, {
             x: px(keyX),
-            y: px(y),
+            y: px(rowY),
             w: px(keyWidth),
             h: px(keyHeight),
             radius: px(14),
             normal_color: normalColor,
             press_color: pressColor,
             text: keyLabel,
-            text_size: px(24),
+            text_size: px(isBackspaceKey ? 20 : 24),
             color: isConfirmKey ? COLOR.background : COLOR.text,
             click_func: () => {
               if (isConfirmKey) {
                 this.commitTimeSelection()
-              } else if (isClearKey) {
-                this.handleKeypadClear()
+              } else if (isBackspaceKey) {
+                this.handleKeypadBackspace()
               } else {
                 this.handleKeypadDigit(Number(keyLabel))
               }
@@ -455,68 +432,13 @@ Page({
           })
         )
       })
-      y += keyHeight + 8
+      rowY += keyHeight + keyGap
     })
-    y += 10
-
-    // Action Buttons: Cancel and Confirm
-    const actionW = 170
-    const actionGap = 12
-    const totalActionW = 2 * actionW + actionGap
-    const actionStartX = centerX(totalActionW, deviceWidth)
-
-    // Cancel Button
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(actionStartX),
-        y: px(y),
-        w: px(actionW),
-        h: px(58),
-        radius: px(18),
-        normal_color: COLOR.surface,
-        press_color: COLOR.border,
-        text: 'Cancel',
-        text_size: px(26),
-        click_func: () => {
-          this.setMode('settings')
-        },
-      })
-    )
-
-    // Confirm Button
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: px(actionStartX + actionW + actionGap),
-        y: px(y),
-        w: px(actionW),
-        h: px(58),
-        radius: px(18),
-        normal_color: COLOR.primary,
-        press_color: COLOR.primaryDim,
-        text: 'Confirm',
-        text_size: px(26),
-        color: COLOR.background,
-        click_func: () => {
-          this.commitTimeSelection()
-        },
-      })
-    )
-    y += 58 + 18
-
-    // Bottom scroll padding spacer using FILL_RECT
-    this.track(
-      createWidget(widget.FILL_RECT, {
-        x: px(0),
-        y: px(y),
-        w: px(deviceWidth),
-        h: px(120),
-        color: COLOR.background,
-      })
-    )
   },
 
   setEnabled(checked) {
     this.state.alarm.enabled = checked
+    this.render()
   },
 
   toggleDay(bitIndex) {
