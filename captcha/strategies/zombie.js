@@ -138,13 +138,20 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     if (!config.timeoutSec) config.timeoutSec = DEFAULT_ZOMBIE_TIMEOUT_SEC
 
     let y = startY
+    const cardBounds = typeof page.getCardBounds === 'function' ? page.getCardBounds() : { x: 24, w: 384 }
+    const cardX = cardBounds.x
+    const cardW = cardBounds.w
+    const buttonW = 104
+    const textW = Math.max(80, cardW - 2 * buttonW - 16)
+    const textX = cardX + buttonW + 8
+    const rightButtonX = cardX + cardW - buttonW
 
     // Steps section label
     page.track(
       createWidget(widget.TEXT, {
-        x: px(24),
+        x: px(cardX),
         y: px(y),
-        w: px(384),
+        w: px(cardW),
         h: px(32),
         text: 'Steps to dismiss:',
         text_size: px(24),
@@ -158,9 +165,9 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     // [-5] button
     page.track(
       createWidget(widget.BUTTON, {
-        x: px(24),
+        x: px(cardX),
         y: px(y),
-        w: px(104),
+        w: px(buttonW),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
@@ -180,9 +187,9 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     // Steps display
     page.track(
       createWidget(widget.TEXT, {
-        x: px(136),
+        x: px(textX),
         y: px(y),
-        w: px(160),
+        w: px(textW),
         h: px(60),
         text: `${config.steps} steps`,
         text_size: px(26),
@@ -195,9 +202,9 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     // [+5] button
     page.track(
       createWidget(widget.BUTTON, {
-        x: px(304),
+        x: px(rightButtonX),
         y: px(y),
-        w: px(104),
+        w: px(buttonW),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
@@ -218,9 +225,9 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     // Timeout section label
     page.track(
       createWidget(widget.TEXT, {
-        x: px(24),
+        x: px(cardX),
         y: px(y),
-        w: px(384),
+        w: px(cardW),
         h: px(32),
         text: 'Timeout (resumes alarm):',
         text_size: px(24),
@@ -234,9 +241,9 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     // [-30s] button
     page.track(
       createWidget(widget.BUTTON, {
-        x: px(24),
+        x: px(cardX),
         y: px(y),
-        w: px(104),
+        w: px(buttonW),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
@@ -256,9 +263,9 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     // Timeout display
     page.track(
       createWidget(widget.TEXT, {
-        x: px(136),
+        x: px(textX),
         y: px(y),
-        w: px(160),
+        w: px(textW),
         h: px(60),
         text: `${formatDuration(config.timeoutSec)} min`,
         text_size: px(26),
@@ -271,9 +278,9 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     // [+30s] button
     page.track(
       createWidget(widget.BUTTON, {
-        x: px(304),
+        x: px(rightButtonX),
         y: px(y),
-        w: px(104),
+        w: px(buttonW),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,

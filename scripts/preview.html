@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -201,51 +201,41 @@
 <body>
   <header>
     <h1>Amazfit Smart Alarm — Visualizer</h1>
-    <p class="subtitle">Wizualizacja ekranów zegarka (Amazfit Active 2 Square 390×450 vs Bip Max 432×514 vs Round 466×466)</p>
+    <p class="subtitle">Watch screen visualizer (Amazfit Active Square 390×450 vs Amazfit Balance Round 480×480 vs Bip 5 Compact 320×380)</p>
   </header>
 
   <div class="preview-layout">
     <!-- Watch Frame -->
     <div class="watch-wrapper">
       <div class="watch-frame" id="watchFrame">
-        <div class="overflow-marker" id="overflowMarker">
-          <span class="overflow-label">OBRZĄRD OBŁĘDU (+42px)</span>
-        </div>
         <div class="watch-screen" id="screenContainer"></div>
       </div>
       <div style="margin-top: 12px; font-size: 13px; color: var(--text-muted);" id="resolutionLabel">
-        Amazfit Active 2 (Square) • 390 × 450 px
+        Amazfit Active (Square) • 390 × 450 px
       </div>
     </div>
 
     <!-- Controls Panel -->
     <div class="side-panel">
-      <h3>Sterowanie Symulatorem</h3>
+      <h3>Simulator Controls</h3>
 
-      <div class="section-title">Wybierz Ekran Aplikacji:</div>
+      <div class="section-title">Select Application Screen:</div>
       <div class="btn-group">
-        <button class="btn active" onclick="setScreen('index', this)">1. Lista Budzików (Suwaki)</button>
-        <button class="btn" onclick="setScreen('edit_settings', this)">2. Ustawienia (Brak Back)</button>
-        <button class="btn" onclick="setScreen('edit_time', this)">3. Typ B: Digit Pad 3×4</button>
-        <button class="btn" onclick="setScreen('edit_radio', this)">4. Typ A: Selektor Radio</button>
-        <button class="btn" onclick="setScreen('zombie', this)">5. Captcha: Animacja Chodu</button>
-        <button class="btn" onclick="setScreen('ring', this)">6. Ekran Dzwonka</button>
+        <button class="btn active" onclick="setScreen('index', this)">1. Alarm List</button>
+        <button class="btn" onclick="setScreen('edit_settings', this)">2. Alarm Settings</button>
+        <button class="btn" onclick="setScreen('edit_time', this)">3. Time Keypad (3×4)</button>
+        <button class="btn" onclick="setScreen('smart_wake', this)">4. Smart Wake (Chips)</button>
+        <button class="btn" onclick="setScreen('snooze', this)">5. Snooze (Chips)</button>
+        <button class="btn" onclick="setScreen('captcha_menu', this)">6. CAPTCHA Hub (Reorderable)</button>
+        <button class="btn" onclick="setScreen('zombie', this)">7. Zombie Walk Challenge</button>
+        <button class="btn" onclick="setScreen('ring', this)">8. Ring Screen</button>
       </div>
 
-      <div class="section-title">Model i Rozdzielczość Zegarka:</div>
+      <div class="section-title">Watch Model & Screen Shape:</div>
       <div class="btn-group">
         <button class="btn active" onclick="setDevice('active2_square', this)">Amazfit Active (390×450)</button>
-        <button class="btn" onclick="setDevice('balance_round', this)">Amazfit Balance (480×480 Okrągły)</button>
+        <button class="btn" onclick="setDevice('balance_round', this)">Amazfit Balance (480×480 Round)</button>
         <button class="btn" onclick="setDevice('bip_max', this)">Amazfit Bip 5 (320×380)</button>
-      </div>
-      <div class="section-title">Diagnostyka Obcinania Obrazu:</div>
-      <div class="btn-group">
-        <button class="btn" id="btnOverlay" onclick="toggleClipOverlay()">Pokaż Obszar Obcięcia 432px</button>
-      </div>
-
-      <div class="info-box" id="diagnosticBox">
-        <strong>💡 Dlaczego obraz był obcięty:</strong><br>
-        Plik <code>Smart_Alarm-Active2_Square.zpk</code> był wcześniej rozpakowywany z pierwszego napotkanego pliku square (432×514). Na ekranie 390px zegarek nie mieścił prawej krawędzi (432 - 390 = 42 piksele ucięte).
       </div>
     </div>
   </div>
@@ -273,7 +263,48 @@
     let keypadHour = '07';
     let keypadMin = '30';
     let keypadField = 'hour';
-    let radioSelected = 20;
+    let smartWakeEnabled = true;
+    let smartWakeWindow = 20; // 5..30 min (co 5 min)
+    let snoozeEnabled = true;
+    let snoozeDuration = 10; // 5..30 min (co 5 min)
+
+    // Dynamic CAPTCHA challenge stack with interactive reordering (drag-and-drop or tap ☰)
+    let captchaStack = [
+      { id: 'zombie', name: 'Zombie Walk', icon: '🧟', desc: 'Walk required steps', enabled: true, count: 30, unit: 'steps', step: 5, min: 10, max: 200, timeout: 180, timeStep: 30 },
+      { id: 'hops', name: 'Lymphatic Hops', icon: '🦘', desc: 'Vertical hops', enabled: false, count: 20, unit: 'hops', step: 5, min: 10, max: 100, timeout: 90, timeStep: 15 }
+    ];
+
+    let draggedIndex = null;
+    function onCaptchaDragStart(e, index) {
+      draggedIndex = index;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(index));
+    }
+    function onCaptchaDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    }
+    function onCaptchaDrop(e, targetIndex) {
+      e.preventDefault();
+      if (draggedIndex !== null && draggedIndex !== targetIndex) {
+        const item = captchaStack.splice(draggedIndex, 1)[0];
+        captchaStack.splice(targetIndex, 0, item);
+        draggedIndex = null;
+        render();
+      }
+    }
+    function onCaptchaDragEnd(e) {
+      draggedIndex = null;
+    }
+
+    function moveCaptcha(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex >= 0 && targetIndex < captchaStack.length) {
+        const item = captchaStack.splice(index, 1)[0];
+        captchaStack.splice(targetIndex, 0, item);
+        render();
+      }
+    }
     function setDevice(deviceKey, btn) {
       currentDevice = deviceKey;
       const dev = DEVICES[deviceKey];
@@ -385,8 +416,24 @@
           </div>
 
           <!-- Submenu Rows -->
-          <button class="zepp-btn" onclick="setScreen('edit_radio')" style="position:absolute; left:${px(18)}px; top:${px(350)}px; width:${px(396)}px; height:${px(56)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#ffffff; font-size:${px(22)}px; padding:0 ${px(16)}px; text-align:left;">
-            Wake Mode: Smart (20m) &nbsp; ›
+          <button class="zepp-btn" onclick="setScreen('smart_wake')" style="position:absolute; left:${px(18)}px; top:${px(350)}px; width:${px(396)}px; height:${px(54)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#ffffff; font-size:${px(20)}px; padding:0 ${px(16)}px; text-align:left; display:flex; justify-content:space-between; align-items:center;">
+            <span>Wake Mode</span>
+            <span style="color:#3ddc97;">${smartWakeEnabled ? `Smart (${smartWakeWindow}m)` : 'Standard (Off)'} ›</span>
+          </button>
+          <button class="zepp-btn" onclick="setScreen('snooze')" style="position:absolute; left:${px(18)}px; top:${px(412)}px; width:${px(396)}px; height:${px(54)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#ffffff; font-size:${px(20)}px; padding:0 ${px(16)}px; text-align:left; display:flex; justify-content:space-between; align-items:center;">
+            <span>Snooze</span>
+            <span style="color:#3ddc97;">${snoozeEnabled ? `${snoozeDuration} min` : 'Off'} ›</span>
+          </button>
+          <button class="zepp-btn" onclick="setScreen('captcha_menu')" style="position:absolute; left:${px(18)}px; top:${px(474)}px; width:${px(396)}px; height:${px(54)}px; border-radius:${px(16)}px; background:#1c1c1e; color:#ffffff; font-size:${px(20)}px; padding:0 ${px(16)}px; text-align:left; display:flex; justify-content:space-between; align-items:center;">
+            <span>CAPTCHA</span>
+            <span style="color:#3ddc97;">
+              ${(() => {
+                const activeList = captchaStack.filter(c => c.enabled);
+                if (activeList.length === 0) return 'None ›';
+                if (activeList.length === 1) return `${activeList[0].name.split(' ')[0]} (${activeList[0].count}) ›`;
+                return `${activeList.map(c => c.name.split(' ')[0]).join(' + ')} ›`;
+              })()}
+            </span>
           </button>
         `;
       } else if (currentScreen === 'edit_time') {
@@ -417,54 +464,192 @@
 
           <!-- Typ B: Unified Digit Pad 3x4 -->
           <div style="position:absolute; left:${px(28)}px; top:${px(196)}px; width:${px(376)}px; display:grid; grid-template-columns:repeat(3, 1fr); gap:${px(8)}px;">
-            ${['1','2','3','4','5','6','7','8','9','C','0','OK'].map(k => `
+            ${['1','2','3','4','5','6','7','8','9','DEL','0','OK'].map(k => `
               <button class="zepp-btn" onclick="
                 if ('${k}' === 'OK') { setScreen('edit_settings'); }
-                else if ('${k}' === 'C') { if(keypadField==='hour') keypadHour='00'; else keypadMin='00'; render(); }
-                else {
+                else if ('${k}' === 'DEL') {
+                  if (keypadField === 'hour') { keypadHour = String(Math.floor(parseInt(keypadHour)/10)).padStart(2,'0'); }
+                  else { keypadMin = String(Math.floor(parseInt(keypadMin)/10)).padStart(2,'0'); }
+                  render();
+                } else {
                   if (keypadField==='hour') { keypadHour = (parseInt(keypadHour)*10 + parseInt('${k}')) % 100; if(keypadHour>23) keypadHour='0'+'${k}'; else keypadHour = String(keypadHour).padStart(2,'0'); if(parseInt(keypadHour)>=3) keypadField='minute'; }
                   else { keypadMin = (parseInt(keypadMin)*10 + parseInt('${k}')) % 100; if(keypadMin>59) keypadMin='0'+'${k}'; else keypadMin = String(keypadMin).padStart(2,'0'); }
                   render();
                 }
-              " style="height:${px(46)}px; border-radius:${px(14)}px; background:${k==='OK'?'#3ddc97':'#2c2c2e'}; color:${k==='OK'?'#000':'#fff'}; font-size:${px(24)}px; font-weight:bold;">${k}</button>
+              " style="height:${px(46)}px; border-radius:${px(14)}px; background:${k==='OK'?'#3ddc97':'#2c2c2e'}; color:${k==='OK'?'#000':'#fff'}; font-size:${px(24)}px; font-weight:bold; display:flex; align-items:center; justify-content:center;">
+                ${k === 'DEL' ? `<svg viewBox="0 0 24 24" width="${px(24)}" height="${px(24)}" fill="currentColor" style="display:inline-block; vertical-align:middle;"><path fill-rule="evenodd" clip-rule="evenodd" d="M22 4H7.5c-.6 0-1.2.3-1.5.8L1 12l5 7.2c.3.5.9.8 1.5.8H22c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-3.7 12.3a1 1 0 0 1-1.4 0L14 13.4l-2.9 2.9a1 1 0 1 1-1.4-1.4l2.9-2.9-2.9-2.9a1 1 0 1 1 1.4-1.4l2.9 2.9 2.9-2.9a1 1 0 1 1 1.4 1.4L15.4 12l2.9 2.9c.4.4.4 1 0 1.4z"/></svg>` : k}
+              </button>
             `).join('')}
           </div>
         `;
-      } else if (currentScreen === 'edit_radio') {
+      } else if (currentScreen === 'smart_wake') {
         container.innerHTML = `
-          <!-- Zepp OS Title Bar -->
-          <div class="zepp-widget" style="left:${px(20)}px; top:${px(14)}px; width:${px(392)}px; height:${px(44)}px; justify-content:space-between;">
-            <span style="font-size:${px(26)}px; color:#8e8e93; font-weight:600;">Wake Mode</span>
-            <span style="font-size:${px(24)}px; color:#8e8e93;">10:45</span>
-          </div>
-
-          <!-- Toggle Switch Row -->
-          <div style="position:absolute; left:${px(18)}px; top:${px(68)}px; width:${px(396)}px; height:${px(50)}px; display:flex; align-items:center; justify-content:space-between;">
-            <span style="font-size:${px(26)}px; color:#ffffff;">Smart Wake</span>
-            <div style="width:${px(68)}px; height:${px(40)}px; border-radius:${px(20)}px; background:#3ddc97; position:relative;">
-              <div style="position:absolute; top:${px(4)}px; left:${px(32)}px; width:${px(32)}px; height:${px(32)}px; border-radius:50%; background:#ffffff;"></div>
+          <!-- Smart Wake Toggle Card -->
+          <div style="position:absolute; left:${px(18)}px; top:${px(20)}px; width:${px(396)}px; height:${px(54)}px; border-radius:${px(18)}px; background:#1c1c1e; display:flex; align-items:center; justify-content:space-between; padding:0 ${px(18)}px; box-sizing:border-box;">
+            <span style="font-size:${px(24)}px; font-weight:600; color:#ffffff;">Smart Wake</span>
+            <div onclick="smartWakeEnabled = !smartWakeEnabled; render();" style="width:${px(64)}px; height:${px(38)}px; border-radius:${px(19)}px; background:${smartWakeEnabled ? '#3ddc97' : '#3a3a3c'}; position:relative; cursor:pointer;">
+              <div style="position:absolute; top:${px(4)}px; left:${smartWakeEnabled ? px(30) : px(4)}px; width:${px(30)}px; height:${px(30)}px; border-radius:50%; background:#ffffff; transition:left 0.15s ease;"></div>
             </div>
           </div>
 
-          <div style="position:absolute; left:${px(18)}px; top:${px(126)}px; font-size:${px(20)}px; color:#8e8e93;">Wake window:</div>
-
-          <!-- Typ A: Discrete Preset Picker (Radio List) -->
-          <div style="position:absolute; left:${px(18)}px; top:${px(156)}px; width:${px(396)}px; display:flex; flex-direction:column; gap:${px(10)}px;">
-            ${[10, 20, 30].map(val => `
-              <div onclick="radioSelected=${val}; render();" style="width:100%; height:${px(60)}px; border-radius:${px(16)}px; background:${radioSelected===val ? '#2c2c2e' : '#1c1c1e'}; display:flex; align-items:center; padding:0 ${px(16)}px; box-sizing:border-box; cursor:pointer;">
-                <!-- Radio Circle -->
-                <div style="width:${px(24)}px; height:${px(24)}px; border-radius:50%; border:2px solid ${radioSelected===val ? '#0986D4' : '#3a3a3c'}; background:${radioSelected===val ? '#0986D4' : 'transparent'}; display:flex; align-items:center; justify-content:center; margin-right:${px(16)}px;">
-                  ${radioSelected===val ? `<div style="width:${px(10)}px; height:${px(10)}px; border-radius:50%; background:#ffffff;"></div>` : ''}
-                </div>
-                <span style="font-size:${px(26)}px; font-weight:600; color:${radioSelected===val ? '#ffffff' : '#8e8e93'};">${val} min</span>
+          ${smartWakeEnabled ? `
+            <div style="position:absolute; left:${px(18)}px; top:${px(84)}px; width:${px(396)}px; text-align:center;">
+              <div style="font-size:${px(16)}px; color:#8e8e93; margin-bottom:${px(4)}px;">Wake window:</div>
+              <div style="font-size:${px(48)}px; font-weight:bold; color:#3ddc97; letter-spacing:-1px;">
+                ${smartWakeWindow} min
               </div>
-            `).join('')}
-          </div>
+            </div>
+
+            <!-- Quick Preset Grid (2 rows x 3 columns) -->
+            <div style="position:absolute; left:${px(18)}px; top:${px(166)}px; width:${px(396)}px; display:grid; grid-template-columns:repeat(3, 1fr); gap:${px(10)}px;">
+              ${[5, 10, 15, 20, 25, 30].map(m => `
+                <button class="zepp-btn" onclick="smartWakeWindow = ${m}; render();" style="height:${px(52)}px; border-radius:${px(14)}px; background:${smartWakeWindow === m ? '#1f6b4c' : '#1c1c1e'}; border:2px solid ${smartWakeWindow === m ? '#3ddc97' : '#2c2c38'}; color:${smartWakeWindow === m ? '#ffffff' : '#8e8e93'}; font-size:${px(22)}px; font-weight:bold;">
+                  ${m} min
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Hint text -->
+            <div style="position:absolute; left:${px(24)}px; top:${px(298)}px; width:${px(384)}px; font-size:${px(15)}px; color:#636366; line-height:1.4; text-align:center;">
+              Wakes you gently during light sleep (max 30 min).
+            </div>
+          ` : `
+            <div style="position:absolute; left:${px(24)}px; top:${px(100)}px; width:${px(384)}px; font-size:${px(18)}px; color:#8e8e93; line-height:1.5; text-align:center;">
+              Smart Wake disabled.<br>Alarm will ring at the exact scheduled time.
+            </div>
+          `}
 
           <!-- Done Button -->
-          <button class="zepp-btn" onclick="setScreen('edit_settings')" style="position:absolute; left:${px(18)}px; bottom:${px(24)}px; width:${px(396)}px; height:${px(56)}px; border-radius:${px(18)}px; background:#3ddc97; color:#000000; font-size:${px(26)}px; font-weight:bold;">
+          <button class="zepp-btn" onclick="setScreen('edit_settings')" style="position:absolute; left:${px(18)}px; bottom:${px(24)}px; width:${px(396)}px; height:${px(56)}px; border-radius:${px(18)}px; background:#3ddc97; color:#000000; font-size:${px(24)}px; font-weight:bold;">
             Done
           </button>
+        `;
+      } else if (currentScreen === 'snooze') {
+        container.innerHTML = `
+          <!-- Snooze Toggle Card -->
+          <div style="position:absolute; left:${px(18)}px; top:${px(20)}px; width:${px(396)}px; height:${px(54)}px; border-radius:${px(18)}px; background:#1c1c1e; display:flex; align-items:center; justify-content:space-between; padding:0 ${px(18)}px; box-sizing:border-box;">
+            <span style="font-size:${px(24)}px; font-weight:600; color:#ffffff;">Enable Snooze</span>
+            <div onclick="snoozeEnabled = !snoozeEnabled; render();" style="width:${px(64)}px; height:${px(38)}px; border-radius:${px(19)}px; background:${snoozeEnabled ? '#3ddc97' : '#3a3a3c'}; position:relative; cursor:pointer;">
+              <div style="position:absolute; top:${px(4)}px; left:${snoozeEnabled ? px(30) : px(4)}px; width:${px(30)}px; height:${px(30)}px; border-radius:50%; background:#ffffff; transition:left 0.15s ease;"></div>
+            </div>
+          </div>
+
+          ${snoozeEnabled ? `
+            <div style="position:absolute; left:${px(18)}px; top:${px(84)}px; width:${px(396)}px; text-align:center;">
+              <div style="font-size:${px(16)}px; color:#8e8e93; margin-bottom:${px(4)}px;">Snooze duration:</div>
+              <div style="font-size:${px(48)}px; font-weight:bold; color:#3ddc97; letter-spacing:-1px;">
+                ${snoozeDuration} min
+              </div>
+            </div>
+
+            <!-- Quick Preset Grid (2 rows x 3 columns) -->
+            <div style="position:absolute; left:${px(18)}px; top:${px(166)}px; width:${px(396)}px; display:grid; grid-template-columns:repeat(3, 1fr); gap:${px(10)}px;">
+              ${[5, 10, 15, 20, 25, 30].map(m => `
+                <button class="zepp-btn" onclick="snoozeDuration = ${m}; render();" style="height:${px(52)}px; border-radius:${px(14)}px; background:${snoozeDuration === m ? '#1f6b4c' : '#1c1c1e'}; border:2px solid ${snoozeDuration === m ? '#3ddc97' : '#2c2c38'}; color:${snoozeDuration === m ? '#ffffff' : '#8e8e93'}; font-size:${px(22)}px; font-weight:bold;">
+                  ${m} min
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Hint text -->
+            <div style="position:absolute; left:${px(24)}px; top:${px(298)}px; width:${px(384)}px; font-size:${px(15)}px; color:#636366; line-height:1.4; text-align:center;">
+              Allows postponing the alarm when ringing.
+            </div>
+          ` : `
+            <div style="position:absolute; left:${px(24)}px; top:${px(100)}px; width:${px(384)}px; font-size:${px(18)}px; color:#8e8e93; line-height:1.5; text-align:center;">
+              Snooze disabled.<br>Alarm can only be dismissed when ringing.
+            </div>
+          `}
+
+          <!-- Done Button -->
+          <button class="zepp-btn" onclick="setScreen('edit_settings')" style="position:absolute; left:${px(18)}px; bottom:${px(24)}px; width:${px(396)}px; height:${px(56)}px; border-radius:${px(18)}px; background:#3ddc97; color:#000000; font-size:${px(24)}px; font-weight:bold;">
+            Done
+          </button>
+        `;
+      } else if (currentScreen === 'captcha_menu') {
+        const activeList = captchaStack.filter(c => c.enabled);
+        container.innerHTML = `
+          <!-- Scrollable Content Container -->
+          <div style="position:absolute; left:0; top:0; width:100%; height:100%; overflow-y:auto; padding:${px(16)}px; box-sizing:border-box;">
+            
+            <!-- Header -->
+            <div style="text-align:center; margin-bottom:${px(14)}px;">
+              <div style="font-size:${px(24)}px; font-weight:bold; color:#ffffff;">CAPTCHA Challenges</div>
+              <div style="font-size:${px(14)}px; color:#8e8e93; margin-top:${px(2)}px;">Tap ☰ or drag cards to reorder</div>
+            </div>
+
+            <!-- Dynamic Reorderable Challenge Cards (Drag-and-Drop or Tap ☰) -->
+            ${captchaStack.map((item, idx) => `
+              <div draggable="true" ondragstart="onCaptchaDragStart(event, ${idx})" ondragover="onCaptchaDragOver(event)" ondrop="onCaptchaDrop(event, ${idx})" ondragend="onCaptchaDragEnd(event)" style="background:#1c1c1e; border:1px solid ${item.enabled ? '#3ddc97' : '#2c2c38'}; border-radius:${px(18)}px; padding:${px(14)}px; margin-bottom:${px(12)}px; cursor:grab; transition:transform 0.15s, border-color 0.15s;">
+                
+                <!-- Header Row: Switch + Name + Burger Reorder Handle -->
+                <div style="display:flex; align-items:center; justify-content:space-between;">
+                  <div style="display:flex; align-items:center; gap:${px(10)}px;">
+                    <!-- Switch -->
+                    <div onclick="captchaStack[${idx}].enabled = !captchaStack[${idx}].enabled; render();" style="width:${px(54)}px; height:${px(32)}px; border-radius:${px(16)}px; background:${item.enabled ? '#3ddc97' : '#3a3a3c'}; position:relative; cursor:pointer;">
+                      <div style="position:absolute; top:${px(3)}px; left:${item.enabled ? px(25) : px(3)}px; width:${px(26)}px; height:${px(26)}px; border-radius:50%; background:#ffffff; transition:left 0.15s ease;"></div>
+                    </div>
+                    <div>
+                      <div style="font-size:${px(19)}px; font-weight:bold; color:${item.enabled ? '#ffffff' : '#8e8e93'};">
+                        <span style="color:#3ddc97; font-size:${px(15)}px; margin-right:${px(4)}px;">#${idx + 1}</span>
+                        ${item.icon} ${item.name}
+                      </div>
+                      <div style="font-size:${px(13)}px; color:#636366;">${item.desc}</div>
+                    </div>
+                  </div>
+
+                  <!-- Burger Reorder Handle (Clicking or dragging swaps stack position) -->
+                  <div draggable="true" ondragstart="onCaptchaDragStart(event, ${idx})" onclick="moveCaptcha(${idx}, ${idx === 0 ? 1 : -1});" style="font-size:${px(24)}px; color:${item.enabled ? '#3ddc97' : '#8e8e93'}; cursor:grab; padding:${px(6)}px ${px(10)}px; border-radius:${px(10)}px; background:#2c2c2e; display:flex; align-items:center; justify-content:center;" title="Drag or tap ☰ to swap sequence position">
+                    <span style="line-height:1;">☰</span>
+                  </div>
+                </div>
+
+                <!-- Configuration Steppers (when enabled) -->
+                ${item.enabled ? `
+                  <!-- Parameter 1: Target Count -->
+                  <div style="margin-top:${px(12)}px; padding-top:${px(10)}px; border-top:1px solid #2c2c38;">
+                    <div style="display:flex; justify-content:space-between; font-size:${px(14)}px; color:#8e8e93; margin-bottom:${px(6)}px;">
+                      <span>1. Target (${item.unit}):</span>
+                      <span style="color:#3ddc97; font-weight:bold;">${item.count} ${item.unit}</span>
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:center; gap:${px(12)}px;">
+                      <button class="zepp-btn" onclick="captchaStack[${idx}].count = Math.max(${item.min}, captchaStack[${idx}].count - ${item.step}); render();" style="width:${px(90)}px; height:${px(42)}px; border-radius:${px(12)}px; background:#2c2c2e; border:1px solid #3a3a3c; color:#fff; font-size:${px(20)}px; font-weight:bold;">-${item.step}</button>
+                      <span style="flex:1; text-align:center; font-size:${px(24)}px; font-weight:bold; color:#fff;">${item.count}</span>
+                      <button class="zepp-btn" onclick="captchaStack[${idx}].count = Math.min(${item.max}, captchaStack[${idx}].count + ${item.step}); render();" style="width:${px(90)}px; height:${px(42)}px; border-radius:${px(12)}px; background:#2c2c2e; border:1px solid #3a3a3c; color:#fff; font-size:${px(20)}px; font-weight:bold;">+${item.step}</button>
+                    </div>
+                  </div>
+
+                  <!-- Parameter 2: Timeout -->
+                  <div style="margin-top:${px(10)}px;">
+                    <div style="display:flex; justify-content:space-between; font-size:${px(14)}px; color:#8e8e93; margin-bottom:${px(6)}px;">
+                      <span>2. Time limit:</span>
+                      <span style="color:#3ddc97; font-weight:bold;">${Math.floor(item.timeout/60)}:${String(item.timeout%60).padStart(2,'0')} min</span>
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:center; gap:${px(12)}px;">
+                      <button class="zepp-btn" onclick="captchaStack[${idx}].timeout = Math.max(30, captchaStack[${idx}].timeout - ${item.timeStep}); render();" style="width:${px(90)}px; height:${px(42)}px; border-radius:${px(12)}px; background:#2c2c2e; border:1px solid #3a3a3c; color:#fff; font-size:${px(18)}px; font-weight:bold;">-${item.timeStep}s</button>
+                      <span style="flex:1; text-align:center; font-size:${px(22)}px; font-weight:bold; color:#fff;">${Math.floor(item.timeout/60)}:${String(item.timeout%60).padStart(2,'0')}</span>
+                      <button class="zepp-btn" onclick="captchaStack[${idx}].timeout = Math.min(600, captchaStack[${idx}].timeout + ${item.timeStep}); render();" style="width:${px(90)}px; height:${px(42)}px; border-radius:${px(12)}px; background:#2c2c2e; border:1px solid #3a3a3c; color:#fff; font-size:${px(18)}px; font-weight:bold;">+${item.timeStep}s</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+
+            <!-- Sequence Summary Card -->
+            <div style="background:#1c1c1e; border:1px solid #2c2c38; border-radius:${px(16)}px; padding:${px(12)}px ${px(14)}px; margin-bottom:${px(14)}px; text-align:center;">
+              <div style="font-size:${px(13)}px; color:#8e8e93; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:${px(4)}px;">Active Wake-up Sequence:</div>
+              <div style="font-size:${px(16)}px; font-weight:600; color:${activeList.length > 0 ? '#3ddc97' : '#ef5350'};">
+                ${activeList.length === 0
+                  ? '⚪ No challenge — dismisses alarm immediately'
+                  : activeList.map((c, i) => `${i + 1}. ${c.name} (${c.count} ${c.unit})`).join(' ➔ ')}
+              </div>
+            </div>
+
+            <!-- Done Button -->
+            <button class="zepp-btn" onclick="setScreen('edit_settings')" style="width:100%; height:${px(54)}px; border-radius:${px(16)}px; background:#3ddc97; color:#000000; font-size:${px(22)}px; font-weight:bold; margin-bottom:${px(20)}px;">
+              Done
+            </button>
+          </div>
         `;
       } else if (currentScreen === 'zombie') {
         container.innerHTML = `

@@ -20,7 +20,7 @@
  * @property {number} [targetTime] - UTC epoch seconds of scheduled ring
  */
 
-import { DEFAULT_SNOOZE_MINUTES } from './constants'
+import { DEFAULT_SNOOZE_MINUTES, DEFAULT_SMART_WINDOW, SMART_WINDOWS, SNOOZE_OPTIONS } from './constants'
 
 export const DEFAULT_CAPTCHA_CONFIG = {
   type: 'zombie',
@@ -42,8 +42,11 @@ export function normalizeAlarm(alarm) {
   if (typeof alarm.snooze === 'undefined') {
     alarm.snooze = true
   }
-  if (!alarm.snoozeMinutes) {
+  if (!alarm.snoozeMinutes || !SNOOZE_OPTIONS.includes(alarm.snoozeMinutes)) {
     alarm.snoozeMinutes = DEFAULT_SNOOZE_MINUTES
+  }
+  if (!alarm.smartWindow || !SMART_WINDOWS.includes(alarm.smartWindow)) {
+    alarm.smartWindow = DEFAULT_SMART_WINDOW
   }
   if (typeof alarm.targetTime === 'undefined') {
     alarm.targetTime = 0

@@ -37,11 +37,18 @@ todos:
     status: completed
   - id: dev-menu-remove-back-buttons
     content: "Krok 13: Dev Menu - usunięcie < Back oraz Back to top"
-    status: completed
+  - id: smart-wake-snooze-chips
+    content: "Krok 14: Smart Wake & Snooze - siatka chipów 5-30 min, duży odczyt, weryfikacja w symulatorze przez MCP"
+    status: in_progress
+  - id: time-picker-backspace-icon
+    content: "Krok 15: Klawiatura czasu - wektorowa ikona backspace zamiast tekstu DEL"
+    status: pending
+  - id: captcha-hub-and-chaining
+    content: "Krok 16: Menu CAPTCHA Hub - architektura łańcucha wyzwań, reordering stosem, 2 parametry na wyzwanie"
+    status: pending
   - id: captcha-walking-animation
     content: "Krok 5: Dodanie animacji czynności chodu (IMG_ANIM) w wyzwaniu Zombie Walk"
     status: pending
-isProject: false
 ---
 
 # Plan Redesignu UI Zepp OS & Postęp Waterfall
@@ -76,3 +83,18 @@ isProject: false
 ### Krok 13: Dev Menu (`page/diag.page.js`)
 * Usunięcie ekranowego przycisku `< Back` (powrót gestem i przyciskiem fizycznym).
 * Usunięcie przycisku `Back to top`.
+
+### Krok 14: Ekrany Smart Wake & Snooze (`page/edit.page.js`)
+* **Eliminacja stepperów:** Usunięcie zbędnych przycisków `+5 / -5`.
+* **Główny odczyt:** Duży wskaźnik wartości (`40-48px`, zielony `#3ddc97`, np. `20 min` / `10 min`).
+* **Siatka chipów 2×3:** Przyciski szybkiego wyboru `5 min`, `10 min`, `15 min`, `20 min`, `25 min`, `30 min` (maksymalnie 30 min).
+* **Czysty układ:** Pojedynczy przycisk `Done` na dole, gest `GESTURE_RIGHT` do anulowania, 100% angielskie napisy.
+* **Weryfikacja symulatora MCP:** Wgranie do symulatora, nawigacja do ekranów Smart Wake i Snooze, zrzut ekranu `screencap.png` potwierdzający brak overflow i ucięć.
+
+### Krok 15: Klawiatura Czasu - Wektorowa Ikona Backspace (`page/edit.page.js`, `assets/icons/backspace.png`)
+* Zamiana napisu `DEL` na wektorową ikonę klawisza powrotu (etykieta w kształcie proporczyka z krzyżykiem `×`).
+
+### Krok 16: CAPTCHA Hub i Łańcuch Wielu Wyzwań (`page/edit.page.js`, `page/ring.page.js`, `captcha/registry.js`)
+* **Wielokrotne wyzwania:** Możliwość włączenia więcej niż jednego wyzwania sekwencyjnie (np. Zombie Walk ➔ Podskoki).
+* **Menu wyzwań:** Dedykowane podmenu z kartami wyzwań, przełącznikami i uchwytami `☰` do zmiany kolejności.
+* **2 parametry numeryczne:** Cel (kroki/podskoki) oraz limit czasu dla każdego wyzwania.

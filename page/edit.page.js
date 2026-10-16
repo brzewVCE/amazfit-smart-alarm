@@ -14,6 +14,7 @@ import {
   logEvent,
   WEEKDAYS,
   SMART_WINDOWS,
+  DEFAULT_SMART_WINDOW,
   SNOOZE_OPTIONS,
   DEFAULT_SNOOZE_MINUTES,
 } from '../alarm'
@@ -252,6 +253,47 @@ Page({
 
     return currentY - y
   },
+  renderChipGrid(startY, minuteOptionList, selectedOptionKey, selectCallback) {
+    if (!Array.isArray(minuteOptionList) || minuteOptionList.length === 0) return 0
+    const cardBounds = this.getCardBounds()
+    const cardX = cardBounds.x
+    const cardWidth = cardBounds.w
+    const columnCount = 3
+    const gapSpacing = 8
+    const chipWidth = Math.floor((cardWidth - (columnCount - 1) * gapSpacing) / columnCount)
+    const chipHeight = 48
+
+    minuteOptionList.forEach((minuteOption, optionIndex) => {
+      const columnIndex = optionIndex % columnCount
+      const rowIndex = Math.floor(optionIndex / columnCount)
+      const chipX = cardX + columnIndex * (chipWidth + gapSpacing)
+      const chipY = startY + rowIndex * (chipHeight + gapSpacing)
+      const isSelected = minuteOption.optionKey !== undefined && minuteOption.optionKey === selectedOptionKey
+
+      this.track(
+        createWidget(widget.BUTTON, {
+          x: px(chipX),
+          y: px(chipY),
+          w: px(chipWidth),
+          h: px(chipHeight),
+          radius: px(14),
+          normal_color: isSelected ? COLOR.primaryDim : COLOR.surface,
+          press_color: COLOR.border,
+          text: minuteOption.label,
+          text_size: px(22),
+          color: isSelected ? COLOR.text : COLOR.textDim,
+          click_func: () => {
+            selectCallback(minuteOption.optionKey)
+            this.render()
+          },
+        })
+      )
+    })
+
+    const rowCount = Math.ceil(minuteOptionList.length / columnCount)
+    return rowCount * chipHeight + (rowCount - 1) * gapSpacing
+  },
+
 
 
   clear() {
@@ -450,6 +492,11 @@ Page({
     this.state.alarm.smart = checked
     this.render()
   },
+  setSnooze(checked) {
+    this.state.alarm.snooze = checked
+    this.render()
+  },
+
 
   /** Renders a standard Save button with safe bounds. Returns the height used. */
   renderSaveButton(y, h = 58, w = null) {
@@ -552,20 +599,6 @@ Page({
     return h
   },
 
-  cycleSmartWindow() {
-    const alarm = this.state.alarm
-    const idx = SMART_WINDOWS.indexOf(alarm.smartWindow)
-    alarm.smartWindow = SMART_WINDOWS[(idx + 1) % SMART_WINDOWS.length]
-    this.render()
-  },
-
-  cycleSnooze() {
-    const alarm = this.state.alarm
-    if (!alarm.snoozeMinutes) alarm.snoozeMinutes = DEFAULT_SNOOZE_MINUTES
-    const idx = SNOOZE_OPTIONS.indexOf(alarm.snoozeMinutes)
-    alarm.snoozeMinutes = SNOOZE_OPTIONS[(idx + 1) % SNOOZE_OPTIONS.length]
-    this.render()
-  },
 
   saveAndExit() {
     const alarm = this.state.alarm
@@ -657,50 +690,92 @@ Page({
   },
 
   renderSmartWakeMenu() {
-    const alarm = this.state.alarm
-
+    const currentAlarm = this.state.alarm
     const isRound = isRoundScreen()
-    let y = isRound ? 84 : 72
+    let currentY = isRound ? 84 : 72
 
     // Smart Wake toggle switch
-    y += this.renderSwitchRow(y, 'Smart Wake', alarm.smart, (checked) => {
-      this.setSmart(checked)
+    currentY += this.renderSwitchRow(currentY, 'Smart Wake', currentAlarm.smart, (isChecked) => {
+      this.setSmart(isChecked)
     })
-    y += 20
+    currentY += 16
 
-    if (alarm.smart) {
+    if (currentAlarm.smart) {
+      const cardBounds = this.getCardBounds()
+      const currentWindow = currentAlarm.smartWindow || DEFAULT_SMART_WINDOW
+      const labelY = currentY
+      const readoutY = labelY + 28
+      const chipsY = readoutY + 54
+
+      // Render chips first so button widgets are registered in tracker before readout text
+      const smartWindowOptionList = SMART_WINDOWS.map((minuteCount) => ({
+        label: `${minuteCount} min`,
+        optionKey: minuteCount,
+      }))
+      const chipsHeight = this.renderChipGrid(chipsY, smartWindowOptionList, currentWindow, (selectedWindow) => {
+        currentAlarm.smartWindow = selectedWindow
+      })
+
       // Section label
       this.track(
         createWidget(widget.TEXT, {
-          x: px(24),
-          y: px(y),
-          w: px(384),
-          h: px(32),
-          text: 'Wake window before alarm:',
-          text_size: px(24),
+          x: px(cardBounds.x),
+          y: px(labelY),
+          w: px(cardBounds.w),
+          h: px(24),
+          text: 'Wake window:',
+          text_size: px(20),
           color: COLOR.textDim,
-          align_h: align.LEFT,
+          align_h: align.CENTER_H,
           align_v: align.CENTER_V,
         })
       )
-      y += 32 + 14
 
-      const smartWindowOptionList = SMART_WINDOWS.map((win) => ({
-        label: `${win} min`,
-        optionKey: win,
-      }))
-      y += this.renderRadioList(y, smartWindowOptionList, alarm.smartWindow, (selectedWin) => {
-        alarm.smartWindow = selectedWin
-      }) + 10
-      // Explanatory description
-      const descH = 160
+      // Prominent readout
       this.track(
         createWidget(widget.TEXT, {
-          x: px(24),
-          y: px(y),
-          w: px(384),
-          h: px(descH),
-          text: `Monitors light sleep within ${alarm.smartWindow} min before alarm time to wake you up gently at the optimal moment.`,
+          x: px(cardBounds.x),
+          y: px(readoutY),
+          w: px(cardBounds.w),
+          h: px(48),
+          text: `${currentWindow} min`,
+          text_size: px(46),
+          color: COLOR.primary,
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+        })
+      )
+
+      currentY = chipsY + chipsHeight + 14
+
+      // Explanatory description
+      const descHeight = 50
+      this.track(
+        createWidget(widget.TEXT, {
+          x: px(cardBounds.x),
+          y: px(currentY),
+          w: px(cardBounds.w),
+          h: px(descHeight),
+          text: 'Wakes you gently during light sleep (max 30 min).',
+          text_size: px(20),
+          color: COLOR.textDim,
+          align_h: align.CENTER_H,
+          align_v: align.TOP,
+          text_style: text_style.WRAP,
+        })
+      )
+      currentY += descHeight + 16
+    } else {
+      // Off state explanation
+      const cardBounds = this.getCardBounds()
+      const textHeight = 120
+      this.track(
+        createWidget(widget.TEXT, {
+          x: px(cardBounds.x),
+          y: px(currentY + 12),
+          w: px(cardBounds.w),
+          h: px(textHeight),
+          text: 'Smart Wake is disabled.\n\nAlarm will ring exactly at the scheduled time.',
           text_size: px(22),
           color: COLOR.textDim,
           align_h: align.CENTER_H,
@@ -708,52 +783,34 @@ Page({
           text_style: text_style.WRAP,
         })
       )
-      y += descH + 24
-    } else {
-      // Off state explanation - generous height and top-aligned so it never gets clipped
-      const textH = 240
-      this.track(
-        createWidget(widget.TEXT, {
-          x: px(24),
-          y: px(y),
-          w: px(384),
-          h: px(textH),
-          text: 'Smart Wake is disabled.\n\nAlarm will ring exactly at the scheduled time.',
-          text_size: px(24),
-          color: COLOR.textDim,
-          align_h: align.CENTER_H,
-          align_v: align.TOP,
-          text_style: text_style.WRAP,
-        })
-      )
-      y += textH + 28
+      currentY += textHeight + 24
     }
 
     // Done button at bottom
-    const doneBounds = getCenteredBounds(y, 64, 384)
+    const doneBounds = getCenteredBounds(currentY, 58, 384)
     this.track(
       createWidget(widget.BUTTON, {
         x: px(doneBounds.x),
-        y: px(y),
+        y: px(currentY),
         w: px(doneBounds.w),
-        h: px(64),
-        radius: px(20),
+        h: px(58),
+        radius: px(18),
         normal_color: COLOR.primary,
         press_color: COLOR.primaryDim,
         text: 'Done',
-        text_size: px(28),
+        text_size: px(26),
         click_func: () => {
           this.setMode('settings')
         },
       })
     )
-    y += 64 + 18
+    currentY += 58 + 18
 
     // Bottom scroll padding spacer using FILL_RECT
     this.track(
       createWidget(widget.FILL_RECT, {
         x: px(0),
-        y: px(y),
+        y: px(currentY),
         w: px(DESIGN_WIDTH),
         h: px(150),
         color: COLOR.background,
@@ -762,55 +819,93 @@ Page({
   },
 
   renderSnoozeMenu() {
-    const alarm = this.state.alarm
-    const isSnoozeOn = alarm.snooze !== false
-
+    const currentAlarm = this.state.alarm
+    const isSnoozeOn = currentAlarm.snooze !== false
     const isRound = isRoundScreen()
-    let y = isRound ? 84 : 72
+    let currentY = isRound ? 84 : 72
 
     // Snooze toggle switch
-    y += this.renderSwitchRow(y, 'Enable Snooze', isSnoozeOn, (checked) => {
-      alarm.snooze = checked
-      this.render()
+    currentY += this.renderSwitchRow(currentY, 'Enable Snooze', isSnoozeOn, (isChecked) => {
+      this.setSnooze(isChecked)
     })
-    y += 20
+    currentY += 16
 
     if (isSnoozeOn) {
-      const currentMin = alarm.snoozeMinutes || DEFAULT_SNOOZE_MINUTES
+      const cardBounds = this.getCardBounds()
+      const currentMinutes = currentAlarm.snoozeMinutes || DEFAULT_SNOOZE_MINUTES
+      const labelY = currentY
+      const readoutY = labelY + 28
+      const chipsY = readoutY + 54
+
+      // Render chips first so button widgets are registered in tracker before readout text
+      const snoozeOptionList = SNOOZE_OPTIONS.map((minuteCount) => ({
+        label: `${minuteCount} min`,
+        optionKey: minuteCount,
+      }))
+      const chipsHeight = this.renderChipGrid(chipsY, snoozeOptionList, currentMinutes, (selectedMinutes) => {
+        currentAlarm.snoozeMinutes = selectedMinutes
+      })
 
       // Section label
       this.track(
         createWidget(widget.TEXT, {
-          x: px(24),
-          y: px(y),
-          w: px(384),
-          h: px(32),
+          x: px(cardBounds.x),
+          y: px(labelY),
+          w: px(cardBounds.w),
+          h: px(24),
           text: 'Snooze duration:',
-          text_size: px(24),
+          text_size: px(20),
           color: COLOR.textDim,
-          align_h: align.LEFT,
+          align_h: align.CENTER_H,
           align_v: align.CENTER_V,
         })
       )
-      y += 32 + 14
 
-      const snoozeOptionList = SNOOZE_OPTIONS.map((min) => ({
-        label: `${min} min`,
-        optionKey: min,
-      }))
-      y += this.renderRadioList(y, snoozeOptionList, currentMin, (selectedMin) => {
-        alarm.snoozeMinutes = selectedMin
-      }) + 10
-
-      // Explanatory description
-      const descH = 160
+      // Prominent readout
       this.track(
         createWidget(widget.TEXT, {
-          x: px(24),
-          y: px(y),
-          w: px(384),
-          h: px(descH),
-          text: `Allows postponing alarm for ${currentMin} minutes when ringing. Snooze button will appear on the ringing screen.`,
+          x: px(cardBounds.x),
+          y: px(readoutY),
+          w: px(cardBounds.w),
+          h: px(48),
+          text: `${currentMinutes} min`,
+          text_size: px(46),
+          color: COLOR.primary,
+          align_h: align.CENTER_H,
+          align_v: align.CENTER_V,
+        })
+      )
+
+      currentY = chipsY + chipsHeight + 14
+
+      // Explanatory description
+      const descHeight = 50
+      this.track(
+        createWidget(widget.TEXT, {
+          x: px(cardBounds.x),
+          y: px(currentY),
+          w: px(cardBounds.w),
+          h: px(descHeight),
+          text: 'Allows postponing the alarm when ringing.',
+          text_size: px(20),
+          color: COLOR.textDim,
+          align_h: align.CENTER_H,
+          align_v: align.TOP,
+          text_style: text_style.WRAP,
+        })
+      )
+      currentY += descHeight + 16
+    } else {
+      // Off state explanation - generous height and top-aligned so it never gets clipped
+      const cardBounds = this.getCardBounds()
+      const textHeight = 120
+      this.track(
+        createWidget(widget.TEXT, {
+          x: px(cardBounds.x),
+          y: px(currentY + 12),
+          w: px(cardBounds.w),
+          h: px(textHeight),
+          text: 'Snooze is disabled.\n\nAlarm can only be dismissed when ringing — no snooze button will be shown.',
           text_size: px(22),
           color: COLOR.textDim,
           align_h: align.CENTER_H,
@@ -818,52 +913,34 @@ Page({
           text_style: text_style.WRAP,
         })
       )
-      y += descH + 24
-    } else {
-      // Off state explanation - generous height and top-aligned so it never gets clipped
-      const textH = 240
-      this.track(
-        createWidget(widget.TEXT, {
-          x: px(24),
-          y: px(y),
-          w: px(384),
-          h: px(textH),
-          text: 'Snooze is disabled.\n\nAlarm can only be dismissed when ringing — no snooze button will be shown.',
-          text_size: px(24),
-          color: COLOR.textDim,
-          align_h: align.CENTER_H,
-          align_v: align.TOP,
-          text_style: text_style.WRAP,
-        })
-      )
-      y += textH + 28
+      currentY += textHeight + 24
     }
 
     // Done button at bottom
-    const doneBounds = getCenteredBounds(y, 64, 384)
+    const doneBounds = getCenteredBounds(currentY, 58, 384)
     this.track(
       createWidget(widget.BUTTON, {
         x: px(doneBounds.x),
-        y: px(y),
+        y: px(currentY),
         w: px(doneBounds.w),
-        h: px(64),
-        radius: px(20),
+        h: px(58),
+        radius: px(18),
         normal_color: COLOR.primary,
         press_color: COLOR.primaryDim,
         text: 'Done',
-        text_size: px(28),
+        text_size: px(26),
         click_func: () => {
           this.setMode('settings')
         },
       })
     )
-    y += 64 + 18
+    currentY += 58 + 18
 
     // Bottom scroll padding spacer using FILL_RECT
     this.track(
       createWidget(widget.FILL_RECT, {
         x: px(0),
-        y: px(y),
+        y: px(currentY),
         w: px(DESIGN_WIDTH),
         h: px(150),
         color: COLOR.background,
