@@ -167,11 +167,11 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   ok(byText('Set Time') === undefined, 'time picker has no title header')
   ok(byText('Confirm') === undefined && byText('Cancel') === undefined, 'time picker has no separate Confirm/Cancel row (OK key confirms)')
 
-  // Verify Digit Pad 3x4 with DEL and OK keys is rendered
+  // Verify Digit Pad 3x4 with backspace icon and OK keys is rendered
   ok(byText('1') !== undefined && byText('9') !== undefined, 'digit pad numeric keys are rendered')
-  ok(byText('DEL') !== undefined && byText('OK') !== undefined, 'digit pad backspace and OK action keys are rendered')
+  const backspaceIconWidget = uiMock.__mock.created.find((w) => w._opts.font === 'fonts/backspace.ttf')
+  ok(backspaceIconWidget !== undefined && byText('OK') !== undefined, 'digit pad backspace vector icon and OK action keys are rendered')
   ok(byExactText(':30') !== undefined, 'quick minute presets are rendered in the picker')
-
   // Test digit input: hour field, type 7 (auto-advances), DEL, then minute 30
   editPage.state.timeEditField = 'hour'
   editPage.state.tempHour = 0
@@ -180,8 +180,9 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   ok(editPage.state.tempHour === 7, 'clicking digit 7 on keypad updates tempHour to 7')
   ok(editPage.state.timeEditField === 'minute', 'digit 7 in the hour field auto-advances to the minute field')
   byExactText('3')._opts.click_func()
-  byExactText('DEL')._opts.click_func()
-  ok(editPage.state.tempMinute === 0, 'DEL shifts the minute value right (3 -> 0)')
+  const backspaceKey = uiMock.__mock.created.find((w) => w._type === 'WIDGET_BUTTON' && w._opts.text === '')
+  backspaceKey._opts.click_func()
+  ok(editPage.state.tempMinute === 0, 'backspace shifts the minute value right (3 -> 0)')
   byExactText('3')._opts.click_func()
   byExactText('0')._opts.click_func()
   ok(editPage.state.tempMinute === 30, 'typing 3 then 0 sets tempMinute to 30')

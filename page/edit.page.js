@@ -450,29 +450,57 @@ Page({
         const normalColor = isConfirmKey ? COLOR.primary : COLOR.surfaceAlt
         const pressColor = isConfirmKey ? COLOR.primaryDim : COLOR.border
 
-        this.track(
-          createWidget(widget.BUTTON, {
-            x: px(keyX),
-            y: px(rowY),
-            w: px(keyWidth),
-            h: px(keyHeight),
-            radius: px(14),
-            normal_color: normalColor,
-            press_color: pressColor,
-            text: keyLabel,
-            text_size: px(isBackspaceKey ? 20 : 24),
-            color: isConfirmKey ? COLOR.background : COLOR.text,
-            click_func: () => {
-              if (isConfirmKey) {
-                this.commitTimeSelection()
-              } else if (isBackspaceKey) {
-                this.handleKeypadBackspace()
-              } else {
-                this.handleKeypadDigit(Number(keyLabel))
-              }
-            },
-          })
-        )
+        if (isBackspaceKey) {
+          this.track(
+            createWidget(widget.BUTTON, {
+              x: px(keyX),
+              y: px(rowY),
+              w: px(keyWidth),
+              h: px(keyHeight),
+              radius: px(14),
+              normal_color: normalColor,
+              press_color: pressColor,
+              text: '',
+              click_func: () => this.handleKeypadBackspace(),
+            })
+          )
+          this.track(
+            createWidget(widget.TEXT, {
+              x: px(keyX),
+              y: px(rowY),
+              w: px(keyWidth),
+              h: px(keyHeight),
+              text: 'X',
+              font: 'fonts/backspace.ttf',
+              text_size: px(28),
+              color: COLOR.text,
+              align_h: align.CENTER_H,
+              align_v: align.CENTER_V,
+            })
+          )
+        } else {
+          this.track(
+            createWidget(widget.BUTTON, {
+              x: px(keyX),
+              y: px(rowY),
+              w: px(keyWidth),
+              h: px(keyHeight),
+              radius: px(14),
+              normal_color: normalColor,
+              press_color: pressColor,
+              text: keyLabel,
+              text_size: px(24),
+              color: isConfirmKey ? COLOR.background : COLOR.text,
+              click_func: () => {
+                if (isConfirmKey) {
+                  this.commitTimeSelection()
+                } else {
+                  this.handleKeypadDigit(Number(keyLabel))
+                }
+              },
+            })
+          )
+        }
       })
       rowY += keyHeight + keyGap
     })

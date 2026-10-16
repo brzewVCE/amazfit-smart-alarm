@@ -39,12 +39,15 @@ todos:
     content: "Krok 13: Dev Menu - usunięcie < Back oraz Back to top"
   - id: smart-wake-snooze-chips
     content: "Krok 14: Smart Wake & Snooze - siatka chipów 5-30 min, duży odczyt, weryfikacja w symulatorze przez MCP"
-    status: in_progress
+    status: completed
   - id: time-picker-backspace-icon
     content: "Krok 15: Klawiatura czasu - wektorowa ikona backspace zamiast tekstu DEL"
-    status: pending
+    status: completed
   - id: captcha-hub-and-chaining
     content: "Krok 16: Menu CAPTCHA Hub - architektura łańcucha wyzwań, reordering stosem, 2 parametry na wyzwanie"
+    status: pending
+  - id: dev-menu-centering-and-header-cleanup
+    content: "Krok 17: Dev Menu - wyśrodkowanie przycisków (getCenteredBounds) i usunięcie nagłówka"
     status: pending
   - id: captcha-walking-animation
     content: "Krok 5: Dodanie animacji czynności chodu (IMG_ANIM) w wyzwaniu Zombie Walk"
@@ -94,6 +97,11 @@ todos:
 ### Krok 15: Klawiatura Czasu - Wektorowa Ikona Backspace (`page/edit.page.js`, `assets/icons/backspace.png`)
 * Zamiana napisu `DEL` na wektorową ikonę klawisza powrotu (etykieta w kształcie proporczyka z krzyżykiem `×`).
 
+
+### Krok 17: Dev Menu - Wyśrodkowanie i Czysty Układ (`page/diag.page.js`)
+* **Usunięcie nagłówka:** Usunięcie tytułu `Dev Menu & Logs` (nawigacja bez zbędnych tytułów).
+* **Wyśrodkowanie elementów:** Zastąpienie sztywnych `x: 16, w: 358` przez `getCenteredBounds` lub wycentrowane karty, eliminujące asymetryczne marginesy na okrągłych i prostokątnych ekranach.
+* **Weryfikacja symulatora MCP:** Potwierdzenie zrzutem ekranu wyśrodkowania na Active i Balance.
 ### Krok 16: CAPTCHA Hub i Łańcuch Wielu Wyzwań (`page/edit.page.js`, `page/ring.page.js`, `captcha/registry.js`)
 * **Wielokrotne wyzwania:** Możliwość włączenia więcej niż jednego wyzwania sekwencyjnie (np. Zombie Walk ➔ Podskoki).
 * **Menu wyzwań:** Dedykowane podmenu z kartami wyzwań, przełącznikami i uchwytami `☰` do zmiany kolejności.
