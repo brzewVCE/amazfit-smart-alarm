@@ -8,3 +8,9 @@ export {
   DEFAULT_ZOMBIE_STEPS,
   DEFAULT_ZOMBIE_TIMEOUT_SEC,
 } from './strategies/zombie'
+export {
+  jumpingCaptcha,
+  JumpingJacksStrategy,
+  DEFAULT_JUMPING_TARGET,
+  DEFAULT_JUMPING_TIMEOUT_SEC,
+} from './strategies/jumping'

@@ -124,7 +124,7 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
   }
 
   getSummary(config) {
-    const steps = (config && config.steps) || DEFAULT_ZOMBIE_STEPS
+    const steps = (config && (config.steps || config.target)) || DEFAULT_ZOMBIE_STEPS
     const timeout = (config && config.timeoutSec) || DEFAULT_ZOMBIE_TIMEOUT_SEC
     return `${steps} st, ${formatDuration(timeout)}`
   }

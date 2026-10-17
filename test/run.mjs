@@ -252,7 +252,9 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   captchaBtn._opts.click_func()
   ok(editPage.state.mode === 'captcha', 'tapping CAPTCHA button opens CAPTCHA menu')
   ok(!uiMock.__mock.created.some((w) => w._opts.text === 'CAPTCHA Menu'), 'CAPTCHA Menu section title is removed')
-  ok(byText('None') !== undefined && byText('Zombie Walk') !== undefined, 'None and Zombie Walk options are rendered')
+  ok(!uiMock.__mock.created.some((w) => w._opts.text === 'None'), 'redundant None button is removed')
+  ok(byText('Zombie Walk') !== undefined && byText('Jumping Jacks') !== undefined, 'Zombie Walk and Jumping Jacks challenges are rendered')
+  ok(byText('^') !== undefined && byText('v') !== undefined, '^ and v arrow buttons are rendered')
   ok(byText('30 steps') !== undefined, 'default 30 steps is displayed')
   ok(byText('+5') !== undefined && byText('-5') !== undefined, '+5 and -5 step buttons are rendered')
 
@@ -1316,6 +1318,89 @@ console.log('\n20. Bugfix Verification: Domain Encapsulation, DRY & Model Normal
   ok(getAlarms().length === 0, 'clearAllAlarms empties repository')
   ok(alarmMock.__mock.active.size === 0, 'clearAllAlarms cancels all OS timers')
   ok(getLogs().some((l) => l.tag === 'ALARMS_RESET'), 'clearAllAlarms logs ALARMS_RESET')
+}
+
+console.log('\n22. Krok 16: CAPTCHA Hub & Multi-Challenge Chain Integration')
+{
+  const { getCaptcha, getAvailableCaptchas } = await import('../captcha/registry.js')
+  const { getActiveChallenges, createDraftAlarm, normalizeAlarm } = await import('../alarm/model.js')
+  const { upsertAlarm, getAlarms } = await import('../alarm/repository.js')
+  const { clearAllAlarms } = await import('../alarm/scheduler.js')
+
+  // 22a. Jumping strategy is registered
+  ok(getAvailableCaptchas().some((c) => c.id === 'jumping'), "registry includes 'jumping' strategy")
+  const jumpingStrategy = getCaptcha('jumping')
+  ok(jumpingStrategy && jumpingStrategy.id === 'jumping', 'jumpingStrategy is retrievable')
+  ok(jumpingStrategy.label === 'Jumping Jacks', 'jumpingStrategy has label Jumping Jacks')
+
+  // 22b. Multi-challenge chain model & getActiveChallenges
+  const draft = createDraftAlarm()
+  ok(Array.isArray(draft.captcha.chain), 'draft alarm includes captcha chain array')
+  ok(draft.captcha.chain.length === 2, 'default chain contains 2 challenges (zombie, jumping)')
+  ok(draft.captcha.chain[0].type === 'zombie' && draft.captcha.chain[0].enabled === true, 'zombie is first and enabled')
+  ok(draft.captcha.chain[1].type === 'jumping' && draft.captcha.chain[1].enabled === false, 'jumping is second and disabled')
+
+  // Enable jumping too: chain now has 2 active challenges
+  draft.captcha.chain[1].enabled = true
+  const activeChallenges = getActiveChallenges(draft.captcha)
+  ok(activeChallenges.length === 2, 'getActiveChallenges returns both enabled challenges')
+  ok(activeChallenges[0].type === 'zombie', 'first active challenge is zombie')
+  ok(activeChallenges[1].type === 'jumping', 'second active challenge is jumping')
+
+  // Reordering: swap the two items in chain
+  const first = draft.captcha.chain[0]
+  draft.captcha.chain[0] = draft.captcha.chain[1]
+  draft.captcha.chain[1] = first
+  const reordered = getActiveChallenges(draft.captcha)
+  ok(reordered[0].type === 'jumping', 'reordered chain runs jumping first')
+  ok(reordered[1].type === 'zombie', 'reordered chain runs zombie second')
+
+  // Regression Finding 1: all challenges disabled in chain returns empty array without fallback resurrection
+  const allDisabled = {
+    type: 'zombie',
+    chain: [
+      { type: 'zombie', enabled: false, target: 30, timeoutSec: 180 },
+      { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
+    ],
+  }
+  ok(getActiveChallenges(allDisabled).length === 0, 'getActiveChallenges returns empty when all challenges disabled in chain')
+
+  // Regression Finding 2: modifying draft chain does not mutate module DEFAULT_CAPTCHA_CONFIG
+  const freshDraft = createDraftAlarm()
+  ok(freshDraft.captcha.chain[0].type === 'zombie', 'fresh draft inherits clean unmutated default zombie first')
+  ok(freshDraft.captcha.chain[0].enabled === true && freshDraft.captcha.chain[1].enabled === false, 'fresh draft has clean unmutated enabled states')
+
+  // 22c. Ring page executes chain sequentially: jumping -> zombie -> AWAKE!
+  draft.id = 991
+  draft.enabled = true
+  upsertAlarm(draft)
+
+  uiMock.__mock.reset()
+  routerMock.__mock.reset()
+  sensorMock.__mock.reset()
+  freshRingPageState()
+
+  appDef.onCreate(JSON.stringify({ id: draft.id, mode: 'final' }))
+  ringPage.onInit()
+  ringPage.build()
+
+  // Dismiss starts first challenge in chain (jumping)
+  byText('Dismiss')._opts.click_func()
+  ok(ringPage.state.activeStrategy && ringPage.state.activeStrategy.id === 'jumping', 'Dismiss starts first challenge in chain (jumping)')
+  ok(ringPage.state.challengeIndex === 0, 'challenge index is 0')
+  ok(ringPage.state.challengeQueue.length === 2, 'challenge queue contains 2 challenges')
+
+  // Complete jumping challenge
+  ringPage.onCaptchaSuccess()
+  ok(ringPage.state.activeStrategy && ringPage.state.activeStrategy.id === 'zombie', 'completing jumping automatically transitions to zombie challenge')
+  ok(ringPage.state.challengeIndex === 1, 'challenge index advanced to 1')
+
+  // Complete zombie challenge
+  ringPage.onCaptchaSuccess()
+  ok(ringPage.state.activeStrategy === null, 'completing final challenge clears activeStrategy')
+  ok(byText('✓ AWAKE!\nChallenge complete') !== undefined, 'all challenges completed shows final AWAKE! screen')
+  // Fast forward exit timer
+  clearAllAlarms()
 }
 
 console.log('\n21. Release Verification: Version Consistency across Manifests')

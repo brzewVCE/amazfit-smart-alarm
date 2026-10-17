@@ -12,8 +12,10 @@ export {
 
 export {
   DEFAULT_CAPTCHA_CONFIG,
+  DEFAULT_CHALLENGE_CHAIN,
   normalizeAlarm,
   createDraftAlarm,
+  getActiveChallenges,
 } from './model'
 
 export {

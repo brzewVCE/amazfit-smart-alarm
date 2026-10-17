@@ -22,12 +22,44 @@
 
 import { DEFAULT_SNOOZE_MINUTES, DEFAULT_SMART_WINDOW, SMART_WINDOWS, SNOOZE_OPTIONS } from './constants'
 
+export const DEFAULT_CHALLENGE_CHAIN = [
+  { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
+  { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
+]
+
 export const DEFAULT_CAPTCHA_CONFIG = {
   type: 'zombie',
   steps: 30,
   timeoutSec: 180,
+  chain: [
+    { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
+    { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
+  ],
 }
 
+/**
+ * Returns ordered array of active/enabled challenge configs.
+ * @param {CaptchaConfig} captchaConfig
+ * @returns {Array<{ type: string, enabled: boolean, target: number, timeoutSec: number }>}
+ */
+export function getActiveChallenges(captchaConfig) {
+  if (!captchaConfig) return []
+  if (captchaConfig.type === 'none') return []
+  if (Array.isArray(captchaConfig.chain)) {
+    return captchaConfig.chain.filter((item) => item && item.enabled)
+  }
+  if (captchaConfig.type && captchaConfig.type !== 'none') {
+    return [
+      {
+        type: captchaConfig.type,
+        enabled: true,
+        target: captchaConfig.steps || captchaConfig.target || 30,
+        timeoutSec: captchaConfig.timeoutSec || 180,
+      },
+    ]
+  }
+  return []
+}
 /**
  * Ensures backwards compatibility for legacy alarm records missing captcha or snooze fields.
  * @param {Alarm} alarm
@@ -37,7 +69,35 @@ export function normalizeAlarm(alarm) {
   if (!alarm) return alarm
   alarm.id = Number(alarm.id) || 0
   if (!alarm.captcha) {
-    alarm.captcha = { ...DEFAULT_CAPTCHA_CONFIG }
+    alarm.captcha = {
+      type: 'zombie',
+      steps: 30,
+      timeoutSec: 180,
+      chain: [
+        { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
+        { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
+      ],
+    }
+  } else {
+    if (!alarm.captcha.chain || !Array.isArray(alarm.captcha.chain)) {
+      const isNone = alarm.captcha.type === 'none'
+      const isZombie = alarm.captcha.type === 'zombie'
+      const isJumping = alarm.captcha.type === 'jumping'
+      alarm.captcha.chain = [
+        {
+          type: 'zombie',
+          enabled: !isNone && (isZombie || !alarm.captcha.type),
+          target: Number(alarm.captcha.steps) || 30,
+          timeoutSec: Number(alarm.captcha.timeoutSec) || 180,
+        },
+        {
+          type: 'jumping',
+          enabled: !isNone && isJumping,
+          target: Number(alarm.captcha.jumps) || 20,
+          timeoutSec: Number(alarm.captcha.timeoutSec) || 120,
+        },
+      ]
+    }
   }
   if (typeof alarm.snooze === 'undefined') {
     alarm.snooze = true
@@ -70,7 +130,10 @@ export function createDraftAlarm() {
     smartWindow: 20,
     snooze: true,
     snoozeMinutes: DEFAULT_SNOOZE_MINUTES,
-    captcha: { ...DEFAULT_CAPTCHA_CONFIG },
+    captcha: {
+      ...DEFAULT_CAPTCHA_CONFIG,
+      chain: DEFAULT_CAPTCHA_CONFIG.chain.map((c) => ({ ...c })),
+    },
     nativeIds: { final: 0, check: 0 },
     targetTime: 0,
   }

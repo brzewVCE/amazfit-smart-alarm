@@ -22,6 +22,7 @@ import {
   SNOOZE_MINUTES,
   DEFAULT_SNOOZE_MINUTES,
   logEvent,
+  getActiveChallenges,
 } from '../alarm'
 import { COLOR, formatTime, WidgetTracker, getSkin } from '../ui'
 import { getCaptcha } from '../captcha'
@@ -83,9 +84,15 @@ Page({
     captchaFailed: false,
     activeStrategy: null,
     fallbackAlarmId: null,
+    challengeQueue: [],
+    challengeIndex: 0,
   },
 
   onInit(param) {
+    this.state.captchaFailed = false
+    this.state.challengeQueue = []
+    this.state.challengeIndex = 0
+    this._isCompleting = false
     let wake = null
     if (param) {
       try {
@@ -320,11 +327,19 @@ Page({
       clearTimeout(this._autoSnoozeTimer)
       this._autoSnoozeTimer = null
     }
+    if (this._exitTimer) {
+      clearTimeout(this._exitTimer)
+      this._exitTimer = null
+    }
     this.cancelFallbackTimer()
     if (this.state.activeStrategy) {
-      this.state.activeStrategy.cleanup(true)
+      try {
+        this.state.activeStrategy.cleanup(true)
+      } catch (e) {}
       this.state.activeStrategy = null
     }
+    this.state.challengeQueue = []
+    this.state.challengeIndex = 0
     this.stopVibration()
     const snoozeMin =
       (this.state.alarm && this.state.alarm.snoozeMinutes) || DEFAULT_SNOOZE_MINUTES
@@ -337,12 +352,14 @@ Page({
       clearTimeout(this._autoSnoozeTimer)
       this._autoSnoozeTimer = null
     }
-    const type =
-      (this.state.alarm && this.state.alarm.captcha && this.state.alarm.captcha.type) || 'none'
-    const strategy = getCaptcha(type)
+    const captchaConfig = this.state.alarm && this.state.alarm.captcha
+    const activeList = getActiveChallenges(captchaConfig)
+    const queue = activeList.filter((item) => {
+      const strategy = getCaptcha(item.type)
+      return strategy && strategy.id !== 'none'
+    })
 
-    // CAPTCHA = None -> alarm dismissed immediately without delay
-    if (!strategy || strategy.id === 'none') {
+    if (queue.length === 0) {
       this.cancelFallbackTimer()
       this.stopVibration()
       rearmAfterRing(this.state.alarm, this.state.wake?.mode)
@@ -350,21 +367,65 @@ Page({
       return
     }
 
-    // CAPTCHA active -> Controller silences alarm, arms generic fallback timer, starts challenge
+    this.state.challengeQueue = queue
+    this.state.challengeIndex = 0
+    this.startCurrentChallenge()
+  },
+
+  startCurrentChallenge() {
+    const queue = this.state.challengeQueue
+    const currentIndex = this.state.challengeIndex
+    if (!queue || currentIndex >= queue.length) {
+      this.onAllChallengesComplete()
+      return
+    }
+
+    const currentConfig = queue[currentIndex]
+    const strategy = getCaptcha(currentConfig.type)
+    if (!strategy || strategy.id === 'none') {
+      this.state.challengeIndex++
+      this.startCurrentChallenge()
+      return
+    }
+
+    this.cancelFallbackTimer()
     this.stopVibration()
     this.clearWidgets()
-    this.armFallbackTimer(this.state.alarm.captcha?.timeoutSec || 180)
+
+    const timeoutSec = currentConfig.timeoutSec || this.state.alarm?.captcha?.timeoutSec || 180
+    this.armFallbackTimer(timeoutSec)
+
+    const mergedConfig = {
+      ...this.state.alarm?.captcha,
+      ...currentConfig,
+      steps: currentConfig.target || currentConfig.steps || this.state.alarm?.captcha?.steps || 30,
+      jumps: currentConfig.target || currentConfig.jumps || 20,
+      timeoutSec,
+      challengeIndex: currentIndex + 1,
+      totalChallenges: queue.length,
+    }
 
     this.state.activeStrategy = strategy
-    strategy.start({
-      trackWidget: (w) => this.track(w),
-      clearWidgets: () => this.clearWidgets(),
-      alarm: this.state.alarm,
-      config: this.state.alarm.captcha,
-      onSuccess: () => this.onCaptchaSuccess(),
-      onFail: () => this.onCaptchaFail(),
-      onSnooze: () => this.onSnooze(),
-    })
+    try {
+      strategy.start({
+        trackWidget: (w) => this.track(w),
+        clearWidgets: () => this.clearWidgets(),
+        alarm: this.state.alarm,
+        config: mergedConfig,
+        onSuccess: () => this.onCaptchaSuccess(),
+        onFail: () => this.onCaptchaFail(),
+        onSnooze: () => this.onSnooze(),
+      })
+    } catch (e) {
+      logEvent('CAPTCHA_START_ERR', { error: String(e && e.message ? e.message : e) })
+      this.state.challengeIndex++
+      const activeQueue = this.state.challengeQueue
+      if (activeQueue && this.state.challengeIndex < activeQueue.length) {
+        this.startCurrentChallenge()
+      } else {
+        this.onAllChallengesComplete()
+      }
+    }
   },
 
   armFallbackTimer(timeoutSec) {
@@ -393,14 +454,35 @@ Page({
    * CAPTCHA = SUCCESS: Alarm is officially dismissed and re-armed for next occurrence.
    */
   onCaptchaSuccess() {
+    if (!this.state.activeStrategy) return
     this.cancelFallbackTimer()
     if (this.state.activeStrategy) {
       try {
-        this.state.activeStrategy.cleanup(true)
+        this.state.activeStrategy.cleanup(false)
       } catch (e) {}
       this.state.activeStrategy = null
     }
-    this.stopVibration()
+
+    this.state.challengeIndex++
+    const queue = this.state.challengeQueue
+    if (queue && this.state.challengeIndex < queue.length) {
+      this.startCurrentChallenge()
+      return
+    }
+
+    this.onAllChallengesComplete()
+  },
+
+  onAllChallengesComplete() {
+    if (this._isCompleting) return
+    this._isCompleting = true
+    this.cancelFallbackTimer()
+    if (this.state.activeStrategy) {
+      try {
+        this.state.activeStrategy.cleanup(false)
+      } catch (e) {}
+      this.state.activeStrategy = null
+    }
     this.clearWidgets()
 
     const skin = getSkin(this.state.alarm?.skin || 'classic')
@@ -425,6 +507,7 @@ Page({
    * CAPTCHA = FAIL: Time expired or challenge failed. Return to ringing with updated current time!
    */
   onCaptchaFail() {
+    if (!this.state.activeStrategy) return
     this.cancelFallbackTimer()
     if (this.state.activeStrategy) {
       try {
@@ -432,6 +515,8 @@ Page({
       } catch (e) {}
       this.state.activeStrategy = null
     }
+    this.state.challengeQueue = []
+    this.state.challengeIndex = 0
     this.state.captchaFailed = true
     this.state.ringing = true
 

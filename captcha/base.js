@@ -79,6 +79,15 @@ export class CaptchaStrategy {
   getDefaultConfig() {
     return { type: this.id }
   }
+  /**
+   * Returns a concise human-readable summary of this strategy's parameters.
+   * @param {Object} [config]
+   * @returns {string}
+   */
+  getSummary(config) {
+    return this.label
+  }
+
 
   /**
    * Renders challenge parameter configuration controls within the Edit Page.

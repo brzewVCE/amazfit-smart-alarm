@@ -17,8 +17,20 @@ import {
   DEFAULT_SMART_WINDOW,
   SNOOZE_OPTIONS,
   DEFAULT_SNOOZE_MINUTES,
+  getActiveChallenges,
 } from '../alarm'
-import { COLOR, formatTime, WidgetTracker, getCenteredBounds, centerX, isRoundScreen, getDevice, DESIGN_WIDTH, DESIGN_HEIGHT } from '../ui'
+import {
+  COLOR,
+  formatTime,
+  formatDuration,
+  WidgetTracker,
+  getCenteredBounds,
+  centerX,
+  isRoundScreen,
+  getDevice,
+  DESIGN_WIDTH,
+  DESIGN_HEIGHT,
+} from '../ui'
 import { getCaptcha, getAvailableCaptchas } from '../captcha'
 
 function parseParams(params) {
@@ -656,41 +668,402 @@ Page({
     back()
   },
 
-  renderCaptchaMenu() {
+  ensureCaptchaConfig() {
     const alarm = this.state.alarm
     if (!alarm.captcha) {
-      alarm.captcha = { type: 'zombie', steps: 30, timeoutSec: 180 }
-    }
-    const currentStrategy = getCaptcha(alarm.captcha.type)
-    const available = getAvailableCaptchas()
-
-    const isRound = isRoundScreen()
-    let y = isRound ? 84 : 72
-
-    const strategyOptionList = available.map((strategy) => ({
-      label: strategy.label,
-      optionKey: strategy.id,
-    }))
-    y += this.renderRadioList(y, strategyOptionList, alarm.captcha.type, (selectedId) => {
-      alarm.captcha.type = selectedId
-    }) + 10
-
-    // Delegate rendering specific configuration controls to the active strategy
-    if (currentStrategy && currentStrategy.renderSettings) {
-      const nextY = currentStrategy.renderSettings(this, alarm.captcha, () => this.render(), y)
-      if (typeof nextY === 'number') {
-        y = nextY
-      } else {
-        y += 280
+      alarm.captcha = {
+        type: 'zombie',
+        steps: 30,
+        timeoutSec: 180,
+        chain: [
+          { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
+          { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
+        ],
       }
     }
+    if (!alarm.captcha.chain || !Array.isArray(alarm.captcha.chain)) {
+      const isNone = alarm.captcha.type === 'none'
+      const isZombie = alarm.captcha.type === 'zombie'
+      const isJumping = alarm.captcha.type === 'jumping'
+      alarm.captcha.chain = [
+        {
+          type: 'zombie',
+          enabled: !isNone && (isZombie || !alarm.captcha.type),
+          target: Number(alarm.captcha.steps) || 30,
+          timeoutSec: Number(alarm.captcha.timeoutSec) || 180,
+        },
+        {
+          type: 'jumping',
+          enabled: !isNone && isJumping,
+          target: Number(alarm.captcha.jumps) || 20,
+          timeoutSec: Number(alarm.captcha.timeoutSec) || 120,
+        },
+      ]
+    }
+    this.syncCaptchaConfig()
+  },
+
+  syncCaptchaConfig() {
+    const alarm = this.state.alarm
+    if (!alarm || !alarm.captcha || !Array.isArray(alarm.captcha.chain)) return
+    const chain = alarm.captcha.chain
+    const zombieConfig = chain.find((entry) => entry && entry.type === 'zombie')
+    if (zombieConfig) {
+      alarm.captcha.steps = zombieConfig.target || 30
+    }
+    const jumpingConfig = chain.find((entry) => entry && entry.type === 'jumping')
+    if (jumpingConfig) {
+      alarm.captcha.jumps = jumpingConfig.target || 20
+    }
+    const firstActive = chain.find((entry) => entry && entry.enabled)
+    if (firstActive) {
+      alarm.captcha.type = firstActive.type
+      if (firstActive.timeoutSec) {
+        alarm.captcha.timeoutSec = firstActive.timeoutSec
+      }
+    } else {
+      alarm.captcha.type = 'none'
+    }
+  },
+
+  renderCaptchaMenu() {
+    this.ensureCaptchaConfig()
+    const alarm = this.state.alarm
+    const chain = alarm.captcha.chain
+    const isRound = isRoundScreen()
+    let currentY = isRound ? 84 : 72
+    const cardBounds = this.getCardBounds()
+    const cardX = cardBounds.x
+    const cardWidth = cardBounds.w
+
+    // Challenge cards rendered in chain stack order
+    chain.forEach((challengeConfig, index) => {
+      const strategy = getCaptcha(challengeConfig.type)
+      if (!strategy || strategy.id === 'none') return
+
+      const isChallengeEnabled = Boolean(challengeConfig.enabled)
+      const switchW = 64
+      const switchH = 38
+      const switchR = 19
+      const arrowBtnW = 38
+      const arrowBtnH = 38
+      const arrowBtnGap = 6
+      const switchX = cardX + cardWidth - switchW - 4
+      const downBtnX = switchX - arrowBtnW - 8
+      const upBtnX = downBtnX - arrowBtnW - arrowBtnGap
+      const titleWidth = Math.max(80, upBtnX - cardX - 8)
+
+      // Challenge name
+      this.track(
+        createWidget(widget.TEXT, {
+          x: px(cardX + 8),
+          y: px(currentY),
+          w: px(titleWidth),
+          h: px(switchH),
+          text: strategy.label,
+          text_size: px(24),
+          color: isChallengeEnabled ? COLOR.text : COLOR.textDim,
+          align_h: align.LEFT,
+          align_v: align.CENTER_V,
+        })
+      )
+
+      // Move Up Button "^"
+      const canMoveUp = index > 0
+      this.track(
+        createWidget(widget.BUTTON, {
+          x: px(upBtnX),
+          y: px(currentY),
+          w: px(arrowBtnW),
+          h: px(arrowBtnH),
+          radius: px(12),
+          normal_color: canMoveUp ? COLOR.surface : COLOR.background,
+          press_color: canMoveUp ? COLOR.surfaceAlt : COLOR.background,
+          text: '^',
+          text_size: px(24),
+          color: canMoveUp ? COLOR.text : COLOR.surface,
+          click_func: () => {
+            if (canMoveUp) {
+              const previousEntry = chain[index - 1]
+              chain[index - 1] = chain[index]
+              chain[index] = previousEntry
+              this.syncCaptchaConfig()
+              this.render()
+            }
+          },
+        })
+      )
+
+      // Move Down Button "v"
+      const canMoveDown = index < chain.length - 1
+      this.track(
+        createWidget(widget.BUTTON, {
+          x: px(downBtnX),
+          y: px(currentY),
+          w: px(arrowBtnW),
+          h: px(arrowBtnH),
+          radius: px(12),
+          normal_color: canMoveDown ? COLOR.surface : COLOR.background,
+          press_color: canMoveDown ? COLOR.surfaceAlt : COLOR.background,
+          text: 'v',
+          text_size: px(22),
+          color: canMoveDown ? COLOR.text : COLOR.surface,
+          click_func: () => {
+            if (canMoveDown) {
+              const nextEntry = chain[index + 1]
+              chain[index + 1] = chain[index]
+              chain[index] = nextEntry
+              this.syncCaptchaConfig()
+              this.render()
+            }
+          },
+        })
+      )
+      // Vector switch pill
+      this.track(
+        createWidget(widget.BUTTON, {
+          x: px(switchX),
+          y: px(currentY),
+          w: px(switchW),
+          h: px(switchH),
+          radius: px(switchR),
+          normal_color: isChallengeEnabled ? COLOR.primary : COLOR.border,
+          press_color: COLOR.primaryDim,
+          text: '',
+          click_func: () => {
+            challengeConfig.enabled = !isChallengeEnabled
+            this.syncCaptchaConfig()
+            this.render()
+          },
+        })
+      )
+      const knobSize = 30
+      const knobX = isChallengeEnabled ? switchX + switchW - knobSize - 4 : switchX + 4
+      const knobY = currentY + 4
+      this.track(
+        createWidget(widget.BUTTON, {
+          x: px(knobX),
+          y: px(knobY),
+          w: px(knobSize),
+          h: px(knobSize),
+          radius: px(knobSize / 2),
+          normal_color: 0xffffff,
+          press_color: 0xffffff,
+          text: '',
+          click_func: () => {
+            challengeConfig.enabled = !isChallengeEnabled
+            this.syncCaptchaConfig()
+            this.render()
+          },
+        })
+      )
+
+      // Native SLIDE_SWITCH
+      this.track(
+        createWidget(widget.SLIDE_SWITCH, {
+          x: px(switchX),
+          y: px(currentY),
+          w: px(switchW),
+          h: px(switchH),
+          select_bg: 'switch_on.png',
+          un_select_bg: 'switch_off.png',
+          slide_src: 'switch_knob.png',
+          slide_select_x: 34,
+          slide_un_select_x: 4,
+          slide_y: 4,
+          checked: isChallengeEnabled,
+          checked_change_func: (_switchWidget, isChecked) => {
+            challengeConfig.enabled = Boolean(isChecked)
+            this.syncCaptchaConfig()
+            this.render()
+          },
+        })
+      )
+      currentY += switchH + 12
+
+      // 2 numeric parameters rendered when challenge is enabled
+      if (isChallengeEnabled) {
+        const buttonWidth = 104
+        const textWidth = Math.max(80, cardWidth - 2 * buttonWidth - 16)
+        const textX = cardX + buttonWidth + 8
+        const rightButtonX = cardX + cardWidth - buttonWidth
+
+        // Parameter 1: Target count (steps or jumps)
+        const isZombieChallenge = strategy.id === 'zombie'
+        const targetLabel = isZombieChallenge ? 'Steps to dismiss:' : 'Jumps to dismiss:'
+        const targetUnit = isZombieChallenge ? 'steps' : 'jumps'
+        const targetMin = isZombieChallenge ? 10 : 5
+        const targetMax = isZombieChallenge ? 200 : 100
+        const targetDelta = 5
+
+        if (!challengeConfig.target) {
+          challengeConfig.target = isZombieChallenge ? 30 : 20
+        }
+
+        this.track(
+          createWidget(widget.TEXT, {
+            x: px(cardX),
+            y: px(currentY),
+            w: px(cardWidth),
+            h: px(32),
+            text: targetLabel,
+            text_size: px(24),
+            color: COLOR.textDim,
+            align_h: align.LEFT,
+            align_v: align.CENTER_V,
+          })
+        )
+        currentY += 32 + 10
+
+        this.track(
+          createWidget(widget.BUTTON, {
+            x: px(cardX),
+            y: px(currentY),
+            w: px(buttonWidth),
+            h: px(58),
+            radius: px(16),
+            normal_color: COLOR.surface,
+            press_color: COLOR.surfaceAlt,
+            text: `-${targetDelta}`,
+            text_size: px(26),
+            click_func: () => {
+              challengeConfig.target = Math.max(
+                targetMin,
+                Math.min(targetMax, challengeConfig.target - targetDelta)
+              )
+              this.syncCaptchaConfig()
+              this.render()
+            },
+          })
+        )
+
+        this.track(
+          createWidget(widget.TEXT, {
+            x: px(textX),
+            y: px(currentY),
+            w: px(textWidth),
+            h: px(58),
+            text: `${challengeConfig.target} ${targetUnit}`,
+            text_size: px(26),
+            color: COLOR.primary,
+            align_h: align.CENTER_H,
+            align_v: align.CENTER_V,
+          })
+        )
+
+        this.track(
+          createWidget(widget.BUTTON, {
+            x: px(rightButtonX),
+            y: px(currentY),
+            w: px(buttonWidth),
+            h: px(58),
+            radius: px(16),
+            normal_color: COLOR.surface,
+            press_color: COLOR.surfaceAlt,
+            text: `+${targetDelta}`,
+            text_size: px(26),
+            click_func: () => {
+              challengeConfig.target = Math.max(
+                targetMin,
+                Math.min(targetMax, challengeConfig.target + targetDelta)
+              )
+              this.syncCaptchaConfig()
+              this.render()
+            },
+          })
+        )
+        currentY += 58 + 16
+
+        // Parameter 2: Timeout duration
+        const timeoutMin = 30
+        const timeoutMax = 600
+        const timeoutDelta = 30
+        if (!challengeConfig.timeoutSec) {
+          challengeConfig.timeoutSec = isZombieChallenge ? 180 : 120
+        }
+
+        this.track(
+          createWidget(widget.TEXT, {
+            x: px(cardX),
+            y: px(currentY),
+            w: px(cardWidth),
+            h: px(32),
+            text: 'Timeout (resumes alarm):',
+            text_size: px(24),
+            color: COLOR.textDim,
+            align_h: align.LEFT,
+            align_v: align.CENTER_V,
+          })
+        )
+        currentY += 32 + 10
+
+        this.track(
+          createWidget(widget.BUTTON, {
+            x: px(cardX),
+            y: px(currentY),
+            w: px(buttonWidth),
+            h: px(58),
+            radius: px(16),
+            normal_color: COLOR.surface,
+            press_color: COLOR.surfaceAlt,
+            text: `-${timeoutDelta}s`,
+            text_size: px(24),
+            click_func: () => {
+              challengeConfig.timeoutSec = Math.max(
+                timeoutMin,
+                Math.min(timeoutMax, challengeConfig.timeoutSec - timeoutDelta)
+              )
+              this.syncCaptchaConfig()
+              this.render()
+            },
+          })
+        )
+
+        this.track(
+          createWidget(widget.TEXT, {
+            x: px(textX),
+            y: px(currentY),
+            w: px(textWidth),
+            h: px(58),
+            text: formatDuration(challengeConfig.timeoutSec),
+            text_size: px(26),
+            color: COLOR.primary,
+            align_h: align.CENTER_H,
+            align_v: align.CENTER_V,
+          })
+        )
+
+        this.track(
+          createWidget(widget.BUTTON, {
+            x: px(rightButtonX),
+            y: px(currentY),
+            w: px(buttonWidth),
+            h: px(58),
+            radius: px(16),
+            normal_color: COLOR.surface,
+            press_color: COLOR.surfaceAlt,
+            text: `+${timeoutDelta}s`,
+            text_size: px(24),
+            click_func: () => {
+              challengeConfig.timeoutSec = Math.max(
+                timeoutMin,
+                Math.min(timeoutMax, challengeConfig.timeoutSec + timeoutDelta)
+              )
+              this.syncCaptchaConfig()
+              this.render()
+            },
+          })
+        )
+        currentY += 58 + 20
+      }
+    })
 
     // Done button at bottom
-    const doneBounds = getCenteredBounds(y, 64, 384)
+    const doneBounds = getCenteredBounds(currentY, 64, 384)
     this.track(
       createWidget(widget.BUTTON, {
         x: px(doneBounds.x),
-        y: px(y),
+        y: px(currentY),
         w: px(doneBounds.w),
         h: px(64),
         radius: px(20),
@@ -703,13 +1076,13 @@ Page({
         },
       })
     )
-    y += 64 + 18
+    currentY += 64 + 18
 
     // Bottom scroll padding spacer using FILL_RECT
     this.track(
       createWidget(widget.FILL_RECT, {
         x: px(0),
-        y: px(y),
+        y: px(currentY),
         w: px(DESIGN_WIDTH),
         h: px(150),
         color: COLOR.background,
@@ -1090,13 +1463,23 @@ Page({
     y += 60 + 14
 
     // CAPTCHA settings button
-    const currentStrategy = getCaptcha(alarm.captcha.type)
-    const captchaLabel =
-      currentStrategy.id === 'none'
-        ? 'CAPTCHA: None'
-        : isRound
-        ? `CAPTCHA: ${currentStrategy.label}`
-        : `CAPTCHA: ${currentStrategy.label} (${currentStrategy.getSummary(alarm.captcha)})`
+    this.ensureCaptchaConfig()
+    const activeChallenges = getActiveChallenges(alarm.captcha)
+    let captchaLabel = 'CAPTCHA: None'
+    if (activeChallenges.length === 1) {
+      const single = activeChallenges[0]
+      const strategy = getCaptcha(single.type)
+      const summaryText = typeof strategy.getSummary === 'function' ? strategy.getSummary(single) : ''
+      if (isRound || !summaryText) {
+        captchaLabel = `CAPTCHA: ${strategy.label || 'Challenge'}`
+      } else {
+        captchaLabel = `CAPTCHA: ${strategy.label} (${summaryText})`
+      }
+    } else if (activeChallenges.length > 1) {
+      captchaLabel = isRound
+        ? `CAPTCHA: Chain (${activeChallenges.length})`
+        : `CAPTCHA: Chain (${activeChallenges.length} challenges)`
+    }
     this.track(
       createWidget(widget.BUTTON, {
         x: px(cardBounds.x),
