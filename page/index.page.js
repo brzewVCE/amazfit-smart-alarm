@@ -284,7 +284,13 @@ Page({
       // Version & Dev badge at bottom of list
       const badgeW = 220
       const badgeX = centerX(badgeW, deviceWidth)
-      this.track(
+      let isNavigatingToDiag = false
+      const openDiagPage = () => {
+        if (isNavigatingToDiag) return
+        isNavigatingToDiag = true
+        push({ url: 'page/diag.page' })
+      }
+      const badgeWidget = this.track(
         createWidget(widget.BUTTON, {
           x: px(badgeX),
           y: px(currentY + 16),
@@ -296,11 +302,12 @@ Page({
           text: `v${APP_VERSION} · Dev Menu`,
           text_size: px(16),
           color: COLOR.textDim,
-          click_func: () => {
-            push({ url: 'page/diag.page' })
-          },
+          click_func: openDiagPage,
         })
       )
+      try {
+        badgeWidget.addEventListener(event.CLICK_DOWN, openDiagPage)
+      } catch (listenerError) {}
       currentY += 36 + 24
 
       // Bottom scroll spacer

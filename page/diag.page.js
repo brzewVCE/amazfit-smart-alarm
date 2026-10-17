@@ -128,47 +128,31 @@ Page({
     } catch (e) {}
 
     const isRound = isRoundScreen()
-    let y = isRound ? 84 : 64
-
-    // Top Header: Page Title centered on round, left-aligned on square
-    const titleBounds = getCenteredBounds(y, 44, isRound ? 320 : (dev.width - 32))
-    this.track(
-      createWidget(widget.TEXT, {
-        x: px(titleBounds.x),
-        y: px(y),
-        w: px(titleBounds.w),
-        h: px(44),
-        text: 'Dev Menu & Logs',
-        text_size: px(24),
-        color: COLOR.primary,
-        align_h: isRound ? align.CENTER_H : align.LEFT,
-        align_v: align.CENTER_V,
-        text_style: text_style.NONE,
-      })
-    )
-
-    y += 54
+    let y = isRound ? 72 : 56
+    const defaultCardWidth = isRound ? 384 : (dev.width - 32)
 
     // Version & Device Info Banner
+    const verBounds = getCenteredBounds(y, 48, defaultCardWidth)
     const roundLabel = isRound ? 'Round' : 'Square'
     const verText = `Version: v${APP_VERSION} (b${APP_BUILD_CODE}) | ${APP_BUILD_DATE}\nScreen: ${dev.width || 390}x${dev.height || 450} (${roundLabel})`
     this.track(
       createWidget(widget.TEXT, {
-        x: px(16),
+        x: px(verBounds.x),
         y: px(y),
-        w: px(358),
-        h: px(46),
+        w: px(verBounds.w),
+        h: px(48),
         text: verText,
         text_size: px(16),
         color: COLOR.text,
-        align_h: align.LEFT,
+        align_h: isRound ? align.CENTER_H : align.LEFT,
         align_v: align.TOP,
       })
     )
 
-    y += 50
+    y += 52
 
     // System Status Banner (DND / Sleep / Timers)
+    const statusBounds = getCenteredBounds(y, 48, defaultCardWidth)
     let statusText = ''
     if (sys.mode.available) {
       statusText += `DND: ${sys.mode.dnd ? 'ON (!)' : 'OFF'} | Sleep: ${sys.mode.sleep ? 'ON (!)' : 'OFF'}\n`
@@ -179,28 +163,31 @@ Page({
 
     this.track(
       createWidget(widget.TEXT, {
-        x: px(16),
+        x: px(statusBounds.x),
         y: px(y),
-        w: px(358),
-        h: px(46),
+        w: px(statusBounds.w),
+        h: px(48),
         text: statusText,
         text_size: px(16),
         color: sys.mode.dnd || sys.mode.sleep ? COLOR.danger : COLOR.textDim,
-        align_h: align.LEFT,
+        align_h: isRound ? align.CENTER_H : align.LEFT,
         align_v: align.TOP,
       })
     )
 
-    y += 50
+    y += 52
 
     // Actions Row 1: Test Vibrator & Clear Logs
+    const actionRowBounds = getCenteredBounds(y, 44, defaultCardWidth)
+    const actionGap = 10
+    const halfButtonWidth = Math.floor((actionRowBounds.w - actionGap) / 2)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(16),
+        x: px(actionRowBounds.x),
         y: px(y),
-        w: px(174),
-        h: px(42),
-        radius: px(21),
+        w: px(halfButtonWidth),
+        h: px(44),
+        radius: px(22),
         normal_color: COLOR.primaryDim,
         press_color: COLOR.primary,
         text: 'Test Vibrator',
@@ -214,11 +201,11 @@ Page({
 
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(198),
+        x: px(actionRowBounds.x + halfButtonWidth + actionGap),
         y: px(y),
-        w: px(176),
-        h: px(42),
-        radius: px(21),
+        w: px(halfButtonWidth),
+        h: px(44),
+        radius: px(22),
         normal_color: COLOR.surface,
         press_color: COLOR.surfaceAlt,
         text: 'Clear Logs',
@@ -232,19 +219,20 @@ Page({
       })
     )
 
-    y += 48
+    y += 52
 
     // Actions Row 2: Reconcile Timers button
+    const recBounds = getCenteredBounds(y, 44, defaultCardWidth)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(16),
+        x: px(recBounds.x),
         y: px(y),
-        w: px(358),
+        w: px(recBounds.w),
         h: px(44),
         radius: px(22),
         normal_color: COLOR.surface,
         press_color: COLOR.surfaceAlt,
-        text: '🔄 Reconcile Timers',
+        text: 'Reconcile Timers',
         text_size: px(18),
         color: COLOR.primary,
         click_func: () => {
@@ -255,17 +243,19 @@ Page({
     )
 
     y += 52
-    // Actions: Test Alarm Ringing Screen
+
+    // Actions Row 3: Test Alarm Ringing Screen
+    const ringBounds = getCenteredBounds(y, 44, defaultCardWidth)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(16),
+        x: px(ringBounds.x),
         y: px(y),
-        w: px(358),
+        w: px(ringBounds.w),
         h: px(44),
         radius: px(22),
         normal_color: COLOR.surface,
         press_color: COLOR.surfaceAlt,
-        text: '🔔 Test Ringing Screen',
+        text: 'Test Ringing Screen',
         text_size: px(18),
         color: COLOR.primary,
         click_func: () => {
@@ -288,18 +278,21 @@ Page({
         },
       })
     )
+
     y += 52
-    // Actions Row 2b: Clear All Alarms (safeguard for stuck ghost alarms)
+
+    // Actions Row 4: Clear All Alarms
+    const clearBounds = getCenteredBounds(y, 44, defaultCardWidth)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(16),
+        x: px(clearBounds.x),
         y: px(y),
-        w: px(358),
+        w: px(clearBounds.w),
         h: px(44),
         radius: px(22),
         normal_color: COLOR.surface,
         press_color: COLOR.danger,
-        text: '🗑 Clear All Alarms',
+        text: 'Clear All Alarms',
         text_size: px(18),
         color: COLOR.danger,
         click_func: () => {
@@ -311,17 +304,18 @@ Page({
 
     y += 52
 
-    // Actions Row 3: Dedicated Export Logs QR Button
+    // Actions Row 5: Dedicated Export Logs QR Button
+    const exportBounds = getCenteredBounds(y, 46, defaultCardWidth)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(16),
+        x: px(exportBounds.x),
         y: px(y),
-        w: px(358),
+        w: px(exportBounds.w),
         h: px(46),
         radius: px(23),
         normal_color: COLOR.primaryDim,
         press_color: COLOR.primary,
-        text: `📱 Export Logs (QR Code) [${logs.length}]`,
+        text: `Export Logs (QR Code) [${logs.length}]`,
         text_size: px(18),
         color: COLOR.text,
         click_func: () => {
@@ -335,12 +329,13 @@ Page({
 
     y += 54
 
-    // Info Text under button
+    // Row 6: Explanatory text under button
+    const explanationCardBounds = getCenteredBounds(y, 44, defaultCardWidth)
     this.track(
       createWidget(widget.TEXT, {
-        x: px(16),
+        x: px(explanationCardBounds.x),
         y: px(y),
-        w: px(358),
+        w: px(explanationCardBounds.w),
         h: px(44),
         text: logs.length === 0
           ? 'No events recorded yet.\nSet an alarm to inspect logs.'
@@ -353,7 +348,18 @@ Page({
       })
     )
 
-    y += 40
+    y += 50
+
+    // Bottom scroll padding spacer using FILL_RECT
+    this.track(
+      createWidget(widget.FILL_RECT, {
+        x: px(0),
+        y: px(y),
+        w: px(dev.width || 390),
+        h: px(120),
+        color: COLOR.background,
+      })
+    )
   },
 
   renderQrView() {
@@ -487,11 +493,13 @@ Page({
       )
     }
 
+    const scanHintY = controlsY + (qrData.totalPages > 1 ? 44 : 8)
+    const scanHintBounds = getCenteredBounds(scanHintY, 24, isRound ? 320 : (dev.width - 32))
     this.track(
       createWidget(widget.TEXT, {
-        x: px(16),
-        y: px(controlsY + (qrData.totalPages > 1 ? 44 : 8)),
-        w: px(358),
+        x: px(scanHintBounds.x),
+        y: px(scanHintY),
+        w: px(scanHintBounds.w),
         h: px(24),
         text: `Point camera to scan (${logs.length} events)`,
         text_size: px(14),

@@ -846,7 +846,7 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   diagPage.onInit()
   ok(interactionMock.__mock.gestureCallback !== null, 'diagPage registers onGesture callback')
   diagPage.build()
-  ok(byText('Dev Menu & Logs') !== undefined, 'diag.page.js renders Dev Menu title')
+  ok(!uiMock.__mock.created.some((w) => w._opts.text === 'Dev Menu & Logs'), 'Dev Menu header title is removed')
   ok(byText('< Back') === undefined, 'on-screen < Back button is removed from Dev Menu header')
   ok(
     pageMock.__mock.calls.some((c) => c.fn === 'setScrollMode' && c.options?.mode === pageMock.SCROLL_MODE_FREE),
@@ -860,11 +860,14 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   )
   ok(byText('Test Vibrator') !== undefined, 'diag.page.js renders vibration test button')
   ok(byText('Clear Logs') !== undefined, 'diag.page.js renders clear logs button')
-  ok(byText('🔄 Reconcile Timers') !== undefined, 'diag.page.js renders reconcile timers button')
+  ok(byText('Reconcile Timers') !== undefined, 'diag.page.js renders reconcile timers button')
+  ok(byText('Clear All Alarms') !== undefined, 'diag.page.js renders clear all alarms button')
   ok(byText('⬆ Back to Top') === undefined, '⬆ Back to Top button is removed in favor of native crown/touch scroll')
 
   // Verify dedicated Export Logs button is rendered
-  const exportBtn = byText('📱 Export Logs (QR Code)')
+  const exportBtn = uiMock.__mock.created.find(
+    (w) => typeof w._opts.text === 'string' && w._opts.text.startsWith('Export Logs (QR Code)')
+  )
   ok(exportBtn !== undefined, 'diag.page.js renders Export Logs button')
 
   // Click Export Logs button to open dedicated QR view
@@ -881,15 +884,14 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   // Verify < Back button is removed in QR view and GESTURE_RIGHT returns to menu
   ok(byText('< Back') === undefined, 'dedicated QR view has no on-screen < Back button')
   interactionMock.__mock.triggerGesture(interactionMock.GESTURE_RIGHT)
-  ok(byText('Dev Menu & Logs') !== undefined, 'GESTURE_RIGHT in QR view returns cleanly to Dev Menu')
-  // Verify formatLogsForQr helper unit behavior
+  ok(byText('Test Vibrator') !== undefined && diagPage.state.viewMode === 'menu', 'GESTURE_RIGHT in QR view returns cleanly to Dev Menu')
   const formattedEmpty = formatLogsForQr([])
   ok(formattedEmpty.totalPages === 1 && formattedEmpty.content.includes('No events logged'), 'formatLogsForQr handles empty logs')
   const formattedFull = formatLogsForQr(logs, { mode: { available: true, dnd: false, sleep: false }, osAlarmIds: [1] }, 0, 4)
   ok(formattedFull.totalPages >= 1 && formattedFull.content.length <= 120, 'formatLogsForQr formats compact system mode and timers within clamp')
   // Test Test Ringing Screen button
   routerMock.__mock.reset()
-  const testRingBtn = byText('🔔 Test Ringing Screen')
+  const testRingBtn = byText('Test Ringing Screen')
   ok(testRingBtn !== undefined, 'diag.page.js renders Test Ringing Screen button')
   testRingBtn._opts.click_func()
   ok(
@@ -921,7 +923,7 @@ console.log('\n13. Resilience & Diagnostics: setWakeUpRelaunch, VIBRATOR_SCENE_T
   alarm.enabled = true
   upsertAlarm(alarm)
   alarmMock.__mock.reset() // simulates OS wiping alarms after update
-  const reconcileBtn = byText('🔄 Reconcile Timers')
+  const reconcileBtn = byText('Reconcile Timers')
   reconcileBtn._opts.click_func()
   ok(alarmMock.__mock.active.size > 0, 'reconcile timers button successfully re-arms enabled alarms')
   // Teardown lifecycle verification
@@ -1138,7 +1140,7 @@ console.log('\n16. Bugfix Verification: Storage Isolation & Clean Reset')
 
   diagPage.onInit()
   diagPage.build()
-  const clearBtn = byText('🗑 Clear All Alarms')
+  const clearBtn = byText('Clear All Alarms')
   ok(clearBtn !== undefined, 'Clear All Alarms button found in Dev Menu')
   clearBtn._opts.click_func()
 

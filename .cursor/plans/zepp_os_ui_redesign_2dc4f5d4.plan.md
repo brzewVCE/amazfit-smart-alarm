@@ -48,7 +48,7 @@ todos:
     status: completed
   - id: dev-menu-centering-and-header-cleanup
     content: "Krok 17: Dev Menu - wyśrodkowanie przycisków (getCenteredBounds) i usunięcie nagłówka"
-    status: pending
+    status: completed
   - id: captcha-walking-animation
     content: "Krok 5: Dodanie animacji czynności chodu (IMG_ANIM) w wyzwaniu Zombie Walk"
     status: pending
