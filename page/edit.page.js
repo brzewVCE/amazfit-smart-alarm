@@ -28,6 +28,7 @@ import {
   centerX,
   isRoundScreen,
   getDevice,
+  devicePx,
   DESIGN_WIDTH,
   DESIGN_HEIGHT,
 } from '../ui'
@@ -216,9 +217,9 @@ Page({
       // Row Button
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(cardX),
+          x: devicePx(cardX),
           y: px(currentY),
-          w: px(cardWidth),
+          w: devicePx(cardWidth),
           h: px(rowHeight),
           radius: px(16),
           normal_color: isSelected ? COLOR.surfaceAlt : COLOR.surface,
@@ -545,9 +546,9 @@ Page({
     const finalX = centerX(finalW, getDevice().width || DESIGN_WIDTH)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(finalX),
+        x: devicePx(finalX),
         y: px(y),
-        w: px(finalW),
+        w: devicePx(finalW),
         h: px(h),
         radius: px(20),
         normal_color: COLOR.primary,
@@ -589,7 +590,7 @@ Page({
     // Vector switch pill
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(switchX),
+        x: devicePx(switchX),
         y: px(switchY),
         w: px(switchW),
         h: px(switchH),
@@ -607,7 +608,7 @@ Page({
     const knobY = switchY + 4
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(knobX),
+        x: devicePx(knobX),
         y: px(knobY),
         w: px(knobSize),
         h: px(knobSize),
@@ -622,16 +623,15 @@ Page({
     // Native SLIDE_SWITCH
     this.track(
       createWidget(widget.SLIDE_SWITCH, {
-        x: px(switchX),
+        x: devicePx(switchX),
         y: px(switchY),
         w: px(switchW),
         h: px(switchH),
         select_bg: 'switch_on.png',
         un_select_bg: 'switch_off.png',
         slide_src: 'switch_knob.png',
-        slide_select_x: 34,
+        slide_select_x: 30,
         slide_un_select_x: 4,
-        slide_y: 4,
         checked,
         checked_change_func: (_widget, isChecked) => onChange(isChecked),
       })
@@ -822,7 +822,7 @@ Page({
       // Vector switch pill
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(switchX),
+          x: devicePx(switchX),
           y: px(currentY),
           w: px(switchW),
           h: px(switchH),
@@ -842,7 +842,7 @@ Page({
       const knobY = currentY + 4
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(knobX),
+          x: devicePx(knobX),
           y: px(knobY),
           w: px(knobSize),
           h: px(knobSize),
@@ -861,7 +861,7 @@ Page({
       // Native SLIDE_SWITCH
       this.track(
         createWidget(widget.SLIDE_SWITCH, {
-          x: px(switchX),
+          x: devicePx(switchX),
           y: px(currentY),
           w: px(switchW),
           h: px(switchH),
@@ -902,9 +902,9 @@ Page({
 
         this.track(
           createWidget(widget.TEXT, {
-            x: px(cardX),
+            x: devicePx(cardX),
             y: px(currentY),
-            w: px(cardWidth),
+            w: devicePx(cardWidth),
             h: px(32),
             text: targetLabel,
             text_size: px(24),
@@ -917,9 +917,9 @@ Page({
 
         this.track(
           createWidget(widget.BUTTON, {
-            x: px(cardX),
+            x: devicePx(cardX),
             y: px(currentY),
-            w: px(buttonWidth),
+            w: devicePx(buttonWidth),
             h: px(58),
             radius: px(16),
             normal_color: COLOR.surface,
@@ -955,7 +955,7 @@ Page({
           createWidget(widget.BUTTON, {
             x: px(rightButtonX),
             y: px(currentY),
-            w: px(buttonWidth),
+            w: devicePx(buttonWidth),
             h: px(58),
             radius: px(16),
             normal_color: COLOR.surface,
@@ -984,9 +984,9 @@ Page({
 
         this.track(
           createWidget(widget.TEXT, {
-            x: px(cardX),
+            x: devicePx(cardX),
             y: px(currentY),
-            w: px(cardWidth),
+            w: devicePx(cardWidth),
             h: px(32),
             text: 'Timeout (resumes alarm):',
             text_size: px(24),
@@ -999,9 +999,9 @@ Page({
 
         this.track(
           createWidget(widget.BUTTON, {
-            x: px(cardX),
+            x: devicePx(cardX),
             y: px(currentY),
-            w: px(buttonWidth),
+            w: devicePx(buttonWidth),
             h: px(58),
             radius: px(16),
             normal_color: COLOR.surface,
@@ -1037,7 +1037,7 @@ Page({
           createWidget(widget.BUTTON, {
             x: px(rightButtonX),
             y: px(currentY),
-            w: px(buttonWidth),
+            w: devicePx(buttonWidth),
             h: px(58),
             radius: px(16),
             normal_color: COLOR.surface,
@@ -1062,9 +1062,9 @@ Page({
     const doneBounds = getCenteredBounds(currentY, 64, 384)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(doneBounds.x),
+        x: devicePx(doneBounds.x),
         y: px(currentY),
-        w: px(doneBounds.w),
+        w: devicePx(doneBounds.w),
         h: px(64),
         radius: px(20),
         normal_color: COLOR.primary,
@@ -1120,9 +1120,9 @@ Page({
       // Section label
       this.track(
         createWidget(widget.TEXT, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(labelY),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(24),
           text: 'Wake window:',
           text_size: px(20),
@@ -1135,9 +1135,9 @@ Page({
       // Prominent readout
       this.track(
         createWidget(widget.TEXT, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(readoutY),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(48),
           text: `${currentWindow} min`,
           text_size: px(46),
@@ -1153,9 +1153,9 @@ Page({
       const descHeight = 50
       this.track(
         createWidget(widget.TEXT, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(currentY),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(descHeight),
           text: 'Wakes you gently during light sleep (max 30 min).',
           text_size: px(20),
@@ -1172,9 +1172,9 @@ Page({
       const textHeight = 120
       this.track(
         createWidget(widget.TEXT, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(currentY + 12),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(textHeight),
           text: 'Smart Wake is disabled.\n\nAlarm will ring exactly at the scheduled time.',
           text_size: px(22),
@@ -1191,9 +1191,9 @@ Page({
     const doneBounds = getCenteredBounds(currentY, 58, 384)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(doneBounds.x),
+        x: devicePx(doneBounds.x),
         y: px(currentY),
-        w: px(doneBounds.w),
+        w: devicePx(doneBounds.w),
         h: px(58),
         radius: px(18),
         normal_color: COLOR.primary,
@@ -1250,9 +1250,9 @@ Page({
       // Section label
       this.track(
         createWidget(widget.TEXT, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(labelY),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(24),
           text: 'Snooze duration:',
           text_size: px(20),
@@ -1265,9 +1265,9 @@ Page({
       // Prominent readout
       this.track(
         createWidget(widget.TEXT, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(readoutY),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(48),
           text: `${currentMinutes} min`,
           text_size: px(46),
@@ -1283,9 +1283,9 @@ Page({
       const descHeight = 50
       this.track(
         createWidget(widget.TEXT, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(currentY),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(descHeight),
           text: 'Allows postponing the alarm when ringing.',
           text_size: px(20),
@@ -1302,9 +1302,9 @@ Page({
       const textHeight = 120
       this.track(
         createWidget(widget.TEXT, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(currentY + 12),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(textHeight),
           text: 'Snooze is disabled.\n\nAlarm can only be dismissed when ringing — no snooze button will be shown.',
           text_size: px(22),
@@ -1321,9 +1321,9 @@ Page({
     const doneBounds = getCenteredBounds(currentY, 58, 384)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(doneBounds.x),
+        x: devicePx(doneBounds.x),
         y: px(currentY),
-        w: px(doneBounds.w),
+        w: devicePx(doneBounds.w),
         h: px(58),
         radius: px(18),
         normal_color: COLOR.primary,
@@ -1367,9 +1367,9 @@ Page({
     const cardBounds = this.getCardBounds()
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(cardBounds.x),
+        x: devicePx(cardBounds.x),
         y: px(y),
-        w: px(cardBounds.w),
+        w: devicePx(cardBounds.w),
         h: px(88),
         radius: px(22),
         normal_color: COLOR.surfaceAlt,
@@ -1422,9 +1422,9 @@ Page({
       : 'Wake Mode: Standard (Off)'
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(cardBounds.x),
+        x: devicePx(cardBounds.x),
         y: px(y),
-        w: px(cardBounds.w),
+        w: devicePx(cardBounds.w),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
@@ -1446,9 +1446,9 @@ Page({
       : 'Snooze: Off'
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(cardBounds.x),
+        x: devicePx(cardBounds.x),
         y: px(y),
-        w: px(cardBounds.w),
+        w: devicePx(cardBounds.w),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
@@ -1482,9 +1482,9 @@ Page({
     }
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(cardBounds.x),
+        x: devicePx(cardBounds.x),
         y: px(y),
-        w: px(cardBounds.w),
+        w: devicePx(cardBounds.w),
         h: px(60),
         radius: px(18),
         normal_color: COLOR.surface,
@@ -1505,9 +1505,9 @@ Page({
     if (!this.state.isNew) {
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(cardBounds.x),
+          x: devicePx(cardBounds.x),
           y: px(y),
-          w: px(cardBounds.w),
+          w: devicePx(cardBounds.w),
           h: px(60),
           radius: px(20),
           normal_color: COLOR.surface,
@@ -1525,7 +1525,7 @@ Page({
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(y),
-        w: px(deviceWidth),
+        w: devicePx(deviceWidth),
         h: px(160),
         color: COLOR.background,
       })

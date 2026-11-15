@@ -9,5 +9,6 @@ export {
   centerY,
   getSafeWidth,
   getCenteredBounds,
+  devicePx,
   resetDeviceCache,
 } from './layout'

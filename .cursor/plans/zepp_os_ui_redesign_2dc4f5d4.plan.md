@@ -51,7 +51,7 @@ todos:
     status: completed
   - id: captcha-walking-animation
     content: "Krok 5: Dodanie animacji czynności chodu (IMG_ANIM) w wyzwaniu Zombie Walk"
-    status: pending
+    status: completed
 ---
 
 # Plan Redesignu UI Zepp OS & Postęp Waterfall
@@ -102,6 +102,19 @@ todos:
 * **Usunięcie nagłówka:** Usunięcie tytułu `Dev Menu & Logs` (nawigacja bez zbędnych tytułów).
 * **Wyśrodkowanie elementów:** Zastąpienie sztywnych `x: 16, w: 358` przez `getCenteredBounds` lub wycentrowane karty, eliminujące asymetryczne marginesy na okrągłych i prostokątnych ekranach.
 * **Weryfikacja symulatora MCP:** Potwierdzenie zrzutem ekranu wyśrodkowania na Active i Balance.
+## Krok 5 — Weryfikacja runtime Zombie mode + animacje (2026-11-15)
+
+Cel: potwierdzić w symulatorze QEMU, że Zombie Walk renderuje `IMG_ANIM`
+(4 klatki `walk_*`, 4 fps) i że układ nie overflowuje na Active 390×450
+oraz Bip 5 320×380.
+
+Acceptance:
+- `npm test` — 319/319.
+- Zrzut ekranu ring page w trybie Zombie: widget animacji widoczny, kolejne
+  klatki różnią się (dowód: różne SHA lub różne piksele).
+- Dolny element (snooze) w granicach ekranu; brak uciętego nagłówka.
+- Dual audit: Clean Code + Security & Stability; findings naprawione przed raportem.
+
 ### Krok 16: CAPTCHA Hub i Łańcuch Wielu Wyzwań (`page/edit.page.js`, `page/ring.page.js`, `captcha/registry.js`)
 * **Wielokrotne wyzwania:** Możliwość włączenia więcej niż jednego wyzwania sekwencyjnie (np. Zombie Walk ➔ Podskoki).
 * **Menu wyzwań:** Dedykowane podmenu z kartami wyzwań, przełącznikami i uchwytami `☰` do zmiany kolejności.

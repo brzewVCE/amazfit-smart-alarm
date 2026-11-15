@@ -220,10 +220,14 @@ Page({
       wakeMessage = 'Challenge not finished!\nWake up!'
     }
 
-    const snoozeEnabled =
+    const snoozeConfigured =
       this.state.alarm && typeof this.state.alarm.snooze === 'boolean'
         ? this.state.alarm.snooze
         : true
+    // With an active CAPTCHA the ring screen only offers Dismiss; Snooze is
+    // available inside the challenge (below the fold).
+    const hasChallenge = getActiveChallenges(this.state.alarm && this.state.alarm.captcha).length > 0
+    const snoozeButtonEnabled = hasChallenge ? false : snoozeConfigured
     const snoozeMin =
       (this.state.alarm && this.state.alarm.snoozeMinutes) || DEFAULT_SNOOZE_MINUTES
 
@@ -235,7 +239,7 @@ Page({
     this._autoSnoozeTimer = setTimeout(() => {
       if (this.state.ringing) {
         logEvent('AUTO_SNOOZE', { id: this.state.alarm?.id })
-        if (snoozeEnabled) {
+        if (snoozeConfigured) {
           this.onSnooze()
         } else {
           rearmAfterRing(this.state.alarm, this.state.wake?.mode)
@@ -254,7 +258,7 @@ Page({
           message: wakeMessage,
           isWarning: failedCaptcha,
           snoozeMinutes: snoozeMin,
-          snoozeEnabled,
+          snoozeEnabled: snoozeButtonEnabled,
           onSnooze: () => this.onSnooze(),
           onDismiss: () => this.onDismiss(),
         }

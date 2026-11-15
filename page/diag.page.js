@@ -18,7 +18,7 @@ import {
   APP_BUILD_CODE,
   APP_BUILD_DATE,
 } from '../alarm'
-import { COLOR, WidgetTracker, isRoundScreen, getCenteredBounds } from '../ui'
+import { COLOR, WidgetTracker, isRoundScreen, getCenteredBounds, devicePx } from '../ui'
 
 Page({
   state: {
@@ -137,9 +137,9 @@ Page({
     const verText = `Version: v${APP_VERSION} (b${APP_BUILD_CODE}) | ${APP_BUILD_DATE}\nScreen: ${dev.width || 390}x${dev.height || 450} (${roundLabel})`
     this.track(
       createWidget(widget.TEXT, {
-        x: px(verBounds.x),
+        x: devicePx(verBounds.x),
         y: px(y),
-        w: px(verBounds.w),
+        w: devicePx(verBounds.w),
         h: px(48),
         text: verText,
         text_size: px(16),
@@ -163,9 +163,9 @@ Page({
 
     this.track(
       createWidget(widget.TEXT, {
-        x: px(statusBounds.x),
+        x: devicePx(statusBounds.x),
         y: px(y),
-        w: px(statusBounds.w),
+        w: devicePx(statusBounds.w),
         h: px(48),
         text: statusText,
         text_size: px(16),
@@ -183,7 +183,7 @@ Page({
     const halfButtonWidth = Math.floor((actionRowBounds.w - actionGap) / 2)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(actionRowBounds.x),
+        x: devicePx(actionRowBounds.x),
         y: px(y),
         w: px(halfButtonWidth),
         h: px(44),
@@ -225,9 +225,9 @@ Page({
     const recBounds = getCenteredBounds(y, 44, defaultCardWidth)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(recBounds.x),
+        x: devicePx(recBounds.x),
         y: px(y),
-        w: px(recBounds.w),
+        w: devicePx(recBounds.w),
         h: px(44),
         radius: px(22),
         normal_color: COLOR.surface,
@@ -248,9 +248,9 @@ Page({
     const ringBounds = getCenteredBounds(y, 44, defaultCardWidth)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(ringBounds.x),
+        x: devicePx(ringBounds.x),
         y: px(y),
-        w: px(ringBounds.w),
+        w: devicePx(ringBounds.w),
         h: px(44),
         radius: px(22),
         normal_color: COLOR.surface,
@@ -285,9 +285,9 @@ Page({
     const clearBounds = getCenteredBounds(y, 44, defaultCardWidth)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(clearBounds.x),
+        x: devicePx(clearBounds.x),
         y: px(y),
-        w: px(clearBounds.w),
+        w: devicePx(clearBounds.w),
         h: px(44),
         radius: px(22),
         normal_color: COLOR.surface,
@@ -308,9 +308,9 @@ Page({
     const exportBounds = getCenteredBounds(y, 46, defaultCardWidth)
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(exportBounds.x),
+        x: devicePx(exportBounds.x),
         y: px(y),
-        w: px(exportBounds.w),
+        w: devicePx(exportBounds.w),
         h: px(46),
         radius: px(23),
         normal_color: COLOR.primaryDim,
@@ -333,9 +333,9 @@ Page({
     const explanationCardBounds = getCenteredBounds(y, 44, defaultCardWidth)
     this.track(
       createWidget(widget.TEXT, {
-        x: px(explanationCardBounds.x),
+        x: devicePx(explanationCardBounds.x),
         y: px(y),
-        w: px(explanationCardBounds.w),
+        w: devicePx(explanationCardBounds.w),
         h: px(44),
         text: logs.length === 0
           ? 'No events recorded yet.\nSet an alarm to inspect logs.'
@@ -377,9 +377,9 @@ Page({
     const titleBounds = getCenteredBounds(topY, 40, isRound ? 320 : (dev.width - 32))
     this.track(
       createWidget(widget.TEXT, {
-        x: px(titleBounds.x),
+        x: devicePx(titleBounds.x),
         y: px(topY),
-        w: px(titleBounds.w),
+        w: devicePx(titleBounds.w),
         h: px(40),
         text: 'Export Logs',
         text_size: px(22),
@@ -497,9 +497,9 @@ Page({
     const scanHintBounds = getCenteredBounds(scanHintY, 24, isRound ? 320 : (dev.width - 32))
     this.track(
       createWidget(widget.TEXT, {
-        x: px(scanHintBounds.x),
+        x: devicePx(scanHintBounds.x),
         y: px(scanHintY),
-        w: px(scanHintBounds.w),
+        w: devicePx(scanHintBounds.w),
         h: px(24),
         text: `Point camera to scan (${logs.length} events)`,
         text_size: px(14),

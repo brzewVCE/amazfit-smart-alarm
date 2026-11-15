@@ -1,5 +1,14 @@
 import { getDeviceInfo, SCREEN_SHAPE_ROUND, SCREEN_SHAPE_SQUARE } from '@zos/device'
+import { px } from '@zos/utils'
 import { DESIGN_WIDTH, DESIGN_HEIGHT } from './theme'
+
+/**
+ * Marks a value that is already in physical device pixels (from getDeviceInfo
+ * or getCenteredBounds). Unlike px(), it must not be scaled again.
+ */
+export function devicePx(value) {
+  return Math.round(value)
+}
 
 let cachedInfo = null
 
@@ -85,11 +94,13 @@ export function getSafeWidth(
 ) {
   const cWidth = containerWidth != null ? containerWidth : (getDevice().width || DESIGN_WIDTH)
   const cHeight = containerHeight != null ? containerHeight : (getDevice().height || DESIGN_HEIGHT)
-  const dWidth = defaultWidth != null ? defaultWidth : Math.min(384, cWidth - 32)
+  const dWidth = defaultWidth != null ? px(defaultWidth) : Math.min(px(384), cWidth - px(32))
+  const deviceY = px(y)
+  const deviceHeight = px(height)
 
   if (!isRoundScreen()) {
     // Square screens: never exceed the physical width minus side margins.
-    return Math.max(160, Math.min(dWidth, cWidth - 16))
+    return Math.max(px(160), Math.min(dWidth, cWidth - px(16)))
   }
 
   const radius = cWidth / 2
@@ -97,20 +108,20 @@ export function getSafeWidth(
 
   // Distance from screen center to the farthest vertical edge of this widget
   const dy = Math.max(
-    Math.abs(y - centerCanvasY),
-    Math.abs(y + height - centerCanvasY)
+    Math.abs(deviceY - centerCanvasY),
+    Math.abs(deviceY + deviceHeight - centerCanvasY)
   )
 
   if (dy >= radius) {
-    return Math.min(dWidth, 180)
+    return Math.min(dWidth, px(180))
   }
 
   // Pythagorean theorem for chord: chord = 2 * sqrt(R^2 - dy^2)
   const maxChord = 2 * Math.sqrt(radius * radius - dy * dy)
   // Apply safety margin (36px) to keep away from curved bezel edge
-  const safeChord = Math.floor(maxChord - 36)
+  const safeChord = Math.floor(maxChord - px(36))
 
-  return Math.max(160, Math.min(dWidth, safeChord))
+  return Math.max(px(160), Math.min(dWidth, safeChord))
 }
 
 /**

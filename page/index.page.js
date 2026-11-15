@@ -3,7 +3,7 @@ import { push, replace } from '@zos/router'
 import { px } from '@zos/utils'
 import { setScrollMode, SCROLL_MODE_FREE } from '@zos/page'
 import { getAlarms, upsertAlarm, scheduleAlarm, cancelNative, APP_VERSION } from '../alarm'
-import { COLOR, formatTime, daysSummary, WidgetTracker, isRoundScreen, getCenteredBounds, centerX, getDevice, DESIGN_WIDTH } from '../ui'
+import { COLOR, formatTime, daysSummary, WidgetTracker, isRoundScreen, getCenteredBounds, centerX, getDevice, devicePx, DESIGN_WIDTH } from '../ui'
 
 const ROW_GAP = 12
 const CARD_HEIGHT = 84
@@ -104,9 +104,9 @@ Page({
       const emptyBounds = getCenteredBounds(emptyY, 80, isRound ? 340 : (deviceWidth - 32))
       this.track(
         createWidget(widget.TEXT, {
-          x: px(emptyBounds.x),
+          x: devicePx(emptyBounds.x),
           y: px(emptyY),
-          w: px(emptyBounds.w),
+          w: devicePx(emptyBounds.w),
           h: px(80),
           text: 'No alarms yet.\nTap + to add one.',
           text_size: px(26),
@@ -121,9 +121,9 @@ Page({
       const diagBtnBounds = getCenteredBounds(diagBtnY, 48, isRound ? 320 : (deviceWidth - 48))
       this.track(
         createWidget(widget.BUTTON, {
-          x: px(diagBtnBounds.x),
+          x: devicePx(diagBtnBounds.x),
           y: px(diagBtnY),
-          w: px(diagBtnBounds.w),
+          w: devicePx(diagBtnBounds.w),
           h: px(48),
           radius: px(24),
           normal_color: COLOR.surface,
@@ -160,9 +160,9 @@ Page({
         // Full Card Button background spanning entire card width
         this.track(
           createWidget(widget.BUTTON, {
-            x: px(cardX),
+            x: devicePx(cardX),
             y: px(currentY),
-            w: px(cardWidth),
+            w: devicePx(cardWidth),
             h: px(CARD_HEIGHT),
             radius: px(20),
             normal_color: alarmCardNormalColor,
@@ -222,7 +222,7 @@ Page({
         const switchY = currentY + Math.floor((CARD_HEIGHT - switchH) / 2)
         this.track(
           createWidget(widget.BUTTON, {
-            x: px(switchX),
+            x: devicePx(switchX),
             y: px(switchY),
             w: px(switchW),
             h: px(switchH),
@@ -243,7 +243,7 @@ Page({
         const knobY = switchY + 4
         this.track(
           createWidget(widget.BUTTON, {
-            x: px(knobX),
+            x: devicePx(knobX),
             y: px(knobY),
             w: px(knobSize),
             h: px(knobSize),
@@ -261,16 +261,15 @@ Page({
         // Native SLIDE_SWITCH widget
         this.track(
           createWidget(widget.SLIDE_SWITCH, {
-            x: px(switchX),
+            x: devicePx(switchX),
             y: px(switchY),
             w: px(switchW),
             h: px(switchH),
             select_bg: 'switch_on.png',
             un_select_bg: 'switch_off.png',
             slide_src: 'switch_knob.png',
-            slide_select_x: 34,
+            slide_select_x: 30,
             slide_un_select_x: 4,
-            slide_y: 4,
             checked: Boolean(alarm.enabled),
             checked_change_func: (_switchWidget, isChecked) => {
               this.toggleAlarmState(alarm, isChecked)
@@ -292,7 +291,7 @@ Page({
       }
       const badgeWidget = this.track(
         createWidget(widget.BUTTON, {
-          x: px(badgeX),
+          x: devicePx(badgeX),
           y: px(currentY + 16),
           w: px(badgeW),
           h: px(36),
@@ -315,7 +314,7 @@ Page({
         createWidget(widget.FILL_RECT, {
           x: px(0),
           y: px(currentY),
-          w: px(deviceWidth),
+          w: devicePx(deviceWidth),
           h: px(BOTTOM_SPACER_HEIGHT),
           color: COLOR.background,
         })
@@ -332,7 +331,7 @@ Page({
 
     this.track(
       createWidget(widget.BUTTON, {
-        x: px(fabX),
+        x: devicePx(fabX),
         y: px(fabY),
         w: px(fabSize),
         h: px(fabSize),
@@ -346,7 +345,7 @@ Page({
 
     const fabTextWidget = this.track(
       createWidget(widget.TEXT, {
-        x: px(fabX),
+        x: devicePx(fabX),
         y: px(fabY - 6),
         w: px(fabSize),
         h: px(fabSize),

@@ -1,11 +1,36 @@
-import { createWidget, widget, align, text_style, prop } from '@zos/ui'
+import { createWidget, widget, align, text_style, prop, anim_status } from '@zos/ui'
 import { px } from '@zos/utils'
+import { setScrollMode, scrollTo, SCROLL_MODE_FREE } from '@zos/page'
 import {
   setPageBrightTime,
   pauseDropWristScreenOff,
 } from '@zos/display'
-import { COLOR, formatDuration, getCenteredBounds, getDevice, DESIGN_WIDTH, DESIGN_HEIGHT } from '../ui'
+import { COLOR, formatDuration, getCenteredBounds, getDevice, devicePx, DESIGN_WIDTH, DESIGN_HEIGHT } from '../ui'
 import { CaptchaStrategy } from './base'
+
+function enableChallengeScroll() {
+  try {
+    setScrollMode({
+      mode: SCROLL_MODE_FREE,
+      options: {
+        modeParams: {
+          bounce: false,
+        },
+      },
+    })
+  } catch (error) {
+    try {
+      setScrollMode({ mode: SCROLL_MODE_FREE })
+    } catch (fallbackError) {}
+  }
+  try {
+    scrollTo({ y: 0, animated: false })
+  } catch (error) {
+    try {
+      scrollTo({ y: 0 })
+    } catch (fallbackError) {}
+  }
+}
 
 function updateWidgetText(targetWidget, text) {
   if (!targetWidget) return
@@ -66,6 +91,7 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
 
     // Bar geometry cached for in-place fill resizing
     this._barLayout = null
+    this._animWidget = null
   }
 
   /**
@@ -84,6 +110,14 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
    * Subclass hook executed on every 1-second countdown tick.
    */
   onTick() {}
+
+  /**
+   * Subclass hook returning animation configuration if challenge displays IMG_ANIM.
+   * @returns {Object|null}
+   */
+  getAnimationConfig() {
+    return null
+  }
 
   /**
    * Subclass hook called during cleanup() to dispose sensors and timers.
@@ -181,32 +215,92 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     const deviceWidth = device.width || DESIGN_WIDTH
     const deviceHeight = device.height || DESIGN_HEIGHT
 
-    // Bottom-anchored vertical stack: fits any device height without scrolling.
-    // Element heights (36+26+78+24+16+32+24 = 236) and the snooze offset are fixed;
-    // the 64px of inter-element padding compresses on short screens (bip5 380px)
-    // so the header never rises above the status-bar floor or past the subtitle.
-    const snoozeY = deviceHeight - 68
+    // Animated challenges use a top-anchored stack: the larger animation and
+    // the full readout stay on screen, while Snooze is pushed below the fold
+    // and requires a scroll. Non-animated challenges keep the original
+    // bottom-anchored, no-scroll layout.
+    let snoozeY
     const headerFloor = 76
-    const padScale = Math.max(0, Math.min(1, (snoozeY - headerFloor - 236) / 64))
-    const scalePadding = (basePaddingPx) => Math.round(basePaddingPx * padScale)
-    const statusY = snoozeY - (24 + scalePadding(16))
-    const timerY = statusY - (32 + scalePadding(6))
-    const barY = timerY - (16 + scalePadding(14))
-    const labelY = barY - (24 + scalePadding(12))
-    const countY = labelY - (78 + scalePadding(4))
-    const subY = countY - (26 + scalePadding(8))
-    const headerY = subY - (36 + scalePadding(4))
+    const animConfig = this.getAnimationConfig()
+    const hasAnimation = Boolean(animConfig && animConfig.animCount > 0)
+    const isShortDisplay = deviceHeight < 400
+
+    let headerY
+    let subY
+    let animY
+    let countY
+    let labelY
+    let barY
+    let timerY
+    let statusY
+    let headerHeight
+    let subHeight
+    let countHeight
+    let labelHeight
+    let barHeight
+    let timerHeight
+    let statusHeight
+    let animSize
+    let counterTextSize
+
+    if (hasAnimation) {
+      animSize = isShortDisplay ? (animConfig.animShortSize || 84) : (animConfig.animSize || 120)
+      headerHeight = isShortDisplay ? 28 : 34
+      subHeight = isShortDisplay ? 20 : 24
+      countHeight = isShortDisplay ? 48 : 58
+      labelHeight = isShortDisplay ? 18 : 22
+      barHeight = 16
+      timerHeight = isShortDisplay ? 24 : 28
+      statusHeight = isShortDisplay ? 18 : 22
+      counterTextSize = isShortDisplay ? 42 : 50
+      const gap = isShortDisplay ? 4 : 6
+
+      headerY = headerFloor
+      subY = headerY + headerHeight + gap
+      animY = subY + subHeight + gap
+      countY = animY + animSize + gap
+      labelY = countY + countHeight + 4
+      barY = labelY + labelHeight + gap
+      timerY = barY + barHeight + 10
+      statusY = timerY + timerHeight + gap
+      snoozeY = statusY + statusHeight + 28
+    } else {
+      snoozeY = deviceHeight - 68
+      headerHeight = 36
+      subHeight = 26
+      animSize = 0
+      countHeight = 78
+      labelHeight = 24
+      barHeight = 16
+      timerHeight = 32
+      statusHeight = 24
+      counterTextSize = 58
+
+      const padScale = Math.max(0, Math.min(1, (snoozeY - headerFloor - 236) / 64))
+      const scalePadding = (basePaddingPx) => Math.round(basePaddingPx * padScale)
+      statusY = snoozeY - (24 + scalePadding(16))
+      timerY = statusY - (32 + scalePadding(6))
+      barY = timerY - (16 + scalePadding(14))
+      labelY = barY - (24 + scalePadding(12))
+      countY = labelY - (78 + scalePadding(4))
+      subY = countY - (26 + scalePadding(8))
+      headerY = subY - (36 + scalePadding(4))
+    }
+
+    if (hasAnimation) {
+      enableChallengeScroll()
+    }
 
     // Clamp desired widths to the device so narrow screens (bip5 320px) keep x >= 16
     const contentWidth = Math.min(384, deviceWidth - 32)
     const barWidth = Math.min(340, deviceWidth - 32)
-    const headerBounds = getCenteredBounds(headerY, 36, contentWidth)
-    const subBounds = getCenteredBounds(subY, 26, contentWidth)
-    const countBounds = getCenteredBounds(countY, 78, contentWidth)
-    const labelBounds = getCenteredBounds(labelY, 24, contentWidth)
-    const barBounds = getCenteredBounds(barY, 16, barWidth)
-    const timerBounds = getCenteredBounds(timerY, 32, contentWidth)
-    const statusBounds = getCenteredBounds(statusY, 24, contentWidth)
+    const headerBounds = getCenteredBounds(headerY, headerHeight, contentWidth)
+    const subBounds = getCenteredBounds(subY, subHeight, contentWidth)
+    const countBounds = getCenteredBounds(countY, countHeight, contentWidth)
+    const labelBounds = getCenteredBounds(labelY, labelHeight, contentWidth)
+    const barBounds = getCenteredBounds(barY, barHeight, barWidth)
+    const timerBounds = getCenteredBounds(timerY, timerHeight, contentWidth)
+    const statusBounds = getCenteredBounds(statusY, statusHeight, contentWidth)
     const snoozeBounds = getCenteredBounds(snoozeY, 64, 220)
 
     this._barLayout = { x: barBounds.x, y: barY, width: barBounds.w }
@@ -216,8 +310,8 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(0),
-        w: px(deviceWidth),
-        h: px(deviceHeight),
+        w: devicePx(deviceWidth),
+        h: px(hasAnimation ? Math.max(deviceHeight, snoozeY + 64 + 184) : deviceHeight),
         color: COLOR.background,
       })
     )
@@ -225,10 +319,10 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     // Header title
     this._ctx.trackWidget(
       createWidget(widget.TEXT, {
-        x: px(headerBounds.x),
+        x: devicePx(headerBounds.x),
         y: px(headerY),
-        w: px(headerBounds.w),
-        h: px(36),
+        w: devicePx(headerBounds.w),
+        h: px(headerHeight),
         text: this.challengeTitle,
         text_size: px(28),
         color: COLOR.primary,
@@ -240,10 +334,10 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     // Subtitle
     this._ctx.trackWidget(
       createWidget(widget.TEXT, {
-        x: px(subBounds.x),
+        x: devicePx(subBounds.x),
         y: px(subY),
-        w: px(subBounds.w),
-        h: px(26),
+        w: devicePx(subBounds.w),
+        h: px(subHeight),
         text: this.challengeSubtitle,
         text_size: px(20),
         color: COLOR.textDim,
@@ -251,16 +345,48 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
         align_v: align.CENTER_V,
       })
     )
+    // Optional animated activity visualizer (IMG_ANIM)
+    if (hasAnimation) {
+      const animBounds = getCenteredBounds(animY, animSize, animSize)
+      this._animWidget = this._ctx.trackWidget(
+        createWidget(widget.IMG_ANIM, {
+          x: devicePx(animBounds.x),
+          y: px(animY),
+          anim_path: animConfig.animPath || 'anim',
+          anim_prefix: animConfig.animPrefix || 'walk',
+          anim_size: animConfig.animCount || 4,
+          anim_ext: animConfig.animExt || 'png',
+          anim_fps: animConfig.animFps || 4,
+          anim_repeat: true,
+          repeat_count: 0,
+          // Official IMG_ANIM showcase passes 3 here; the symbolic START is
+          // applied below via setProperty once the widget exists.
+          anim_status: 3,
+        })
+      )
+      try {
+        if (this._animWidget && typeof this._animWidget.setProperty === 'function') {
+          this._animWidget.setProperty(prop.W, px(animSize))
+          this._animWidget.setProperty(prop.H, px(animSize))
+        }
+      } catch (e) {}
+      try {
+        if (this._animWidget && typeof this._animWidget.setProperty === 'function' && anim_status) {
+          this._animWidget.setProperty(prop.ANIM_STATUS, anim_status.START)
+        }
+      } catch (e) {}
+    }
+
 
     // Big Metric Counter
     this._counterWidget = this._ctx.trackWidget(
       createWidget(widget.TEXT, {
-        x: px(countBounds.x),
+        x: devicePx(countBounds.x),
         y: px(countY),
-        w: px(countBounds.w),
-        h: px(78),
+        w: devicePx(countBounds.w),
+        h: px(countHeight),
         text: this.getCounterText(),
-        text_size: px(58),
+        text_size: px(counterTextSize),
         color: COLOR.text,
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
@@ -270,10 +396,10 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     // Label under counter
     this._ctx.trackWidget(
       createWidget(widget.TEXT, {
-        x: px(labelBounds.x),
+        x: devicePx(labelBounds.x),
         y: px(labelY),
-        w: px(labelBounds.w),
-        h: px(24),
+        w: devicePx(labelBounds.w),
+        h: px(labelHeight),
         text: this.unitLabel,
         text_size: px(18),
         color: COLOR.textDim,
@@ -286,9 +412,9 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     // small pill (same artifact as the switch knob), BUTTON keeps full-width rounding
     this._ctx.trackWidget(
       createWidget(widget.BUTTON, {
-        x: px(barBounds.x),
+        x: devicePx(barBounds.x),
         y: px(barY),
-        w: px(barBounds.w),
+        w: devicePx(barBounds.w),
         h: px(16),
         radius: px(8),
         normal_color: COLOR.surfaceAlt,
@@ -301,7 +427,7 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     const fillDims = this._getFillDimensions(barBounds.w)
     this._fillWidget = this._ctx.trackWidget(
       createWidget(widget.BUTTON, {
-        x: px(barBounds.x),
+        x: devicePx(barBounds.x),
         y: px(barY),
         w: px(fillDims.fillWidth),
         h: px(16),
@@ -315,10 +441,10 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     // Countdown timer
     this._timerWidget = this._ctx.trackWidget(
       createWidget(widget.TEXT, {
-        x: px(timerBounds.x),
+        x: devicePx(timerBounds.x),
         y: px(timerY),
-        w: px(timerBounds.w),
-        h: px(32),
+        w: devicePx(timerBounds.w),
+        h: px(timerHeight),
         text: this.getTimerText(),
         text_size: px(21),
         color: COLOR.textDim,
@@ -330,10 +456,10 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     // Status indicator
     this._statusWidget = this._ctx.trackWidget(
       createWidget(widget.TEXT, {
-        x: px(statusBounds.x),
+        x: devicePx(statusBounds.x),
         y: px(statusY),
-        w: px(statusBounds.w),
-        h: px(24),
+        w: devicePx(statusBounds.w),
+        h: px(statusHeight),
         text: this._statusText,
         text_size: px(17),
         color: COLOR.textDim,
@@ -344,6 +470,19 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
 
     // Snooze button delegated to generic base implementation (y from computed layout)
     this.renderSnoozeButton(this._ctx, { x: snoozeBounds.x, y: snoozeY, w: snoozeBounds.w, h: 64 })
+
+    // Scrollable tail: gives the scroll layer content below the Snooze button.
+    if (hasAnimation) {
+      this._ctx.trackWidget(
+        createWidget(widget.FILL_RECT, {
+          x: px(0),
+          y: px(snoozeY + 64 + 24),
+          w: devicePx(deviceWidth),
+          h: px(160),
+          color: COLOR.background,
+        })
+      )
+    }
   }
 
   _updateChallengeUI() {
@@ -436,6 +575,15 @@ export class ProgressiveChallengeStrategy extends CaptchaStrategy {
     try {
       this.onCleanup(isCancelled)
     } catch (e) {}
+
+    if (this._animWidget) {
+      try {
+        if (typeof this._animWidget.setProperty === 'function' && anim_status) {
+          this._animWidget.setProperty(prop.ANIM_STATUS, anim_status.STOP)
+        }
+      } catch (e) {}
+      this._animWidget = null
+    }
 
     this._counterWidget = null
     this._fillWidget = null

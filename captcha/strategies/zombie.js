@@ -98,6 +98,18 @@ export class ZombieWalkStrategy extends ProgressiveChallengeStrategy {
     this._initialSteps = -1
     this._lastRawSteps = 0
   }
+  getAnimationConfig() {
+    return {
+      animPath: 'anim',
+      animPrefix: 'walk',
+      animCount: 4,
+      animExt: 'png',
+      animFps: 4,
+      animSize: 120,
+      animShortSize: 84,
+    }
+  }
+
 
   get _currentSteps() {
     return this._currentValue

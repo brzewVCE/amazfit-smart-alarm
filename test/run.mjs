@@ -341,7 +341,8 @@ console.log('\n5. page/ring.page.js: alarm fires at exact time and enters Zombie
 
   ringPage.build()
   ok(byText('Wake up!') !== undefined, 'ringing screen shows the plain wake-up message (not the smart-wake one)')
-  ok(byText('Dismiss') !== undefined && byText('Snooze 10m') !== undefined, 'Dismiss and Snooze buttons are rendered')
+  ok(byText('Dismiss') !== undefined, 'Dismiss button is rendered')
+  ok(byText('Snooze 10m') === undefined, 'Snooze is hidden on the ring screen when a CAPTCHA is active')
   ok(sensorMock.__mock.vibrations.some((v) => v.action === 'start'), 'ringing starts the vibration motor')
   ok(isExitLocked() === true, 'ringing engages strict anti-exit lock')
   ok(interactionMock.__mock.triggerKey(interactionMock.KEY_BACK) === true, 'clicking hardware key returns true (cancels OS exit)')
@@ -355,6 +356,14 @@ console.log('\n5. page/ring.page.js: alarm fires at exact time and enters Zombie
   ok(alarmMock.__mock.active.size === 3, 'Zombie Walk arms a fallback timer for timeout failure')
   ok(byText('ZOMBIE WALK') !== undefined, 'Zombie Walk title is displayed')
   ok(byText('0 / 30') !== undefined, 'initial 0 / 30 steps is displayed')
+  // Krok 5: Animated walking widget
+  const animWidget = uiMock.__mock.created.find((widgetInstance) => widgetInstance._type === 'WIDGET_IMG_ANIM')
+  ok(animWidget !== undefined, 'Zombie Walk renders an IMG_ANIM walking silhouette widget')
+  ok(animWidget._opts.anim_prefix === 'walk', 'IMG_ANIM uses walk prefix (frames walk_0..3)')
+  ok(animWidget._opts.anim_size === 4, 'IMG_ANIM uses 4 frames')
+  ok(animWidget._opts.anim_fps === 4, 'IMG_ANIM plays at 4 fps')
+  ok(animWidget.getProperty('ANIM_STATUS') === uiMock.anim_status.START, 'IMG_ANIM is started with anim_status.START')
+
 
   // Progress bar: empty track visible, fill starts at zero width, nothing overflows the screen
   const created = uiMock.__mock.created
@@ -362,7 +371,14 @@ console.log('\n5. page/ring.page.js: alarm fires at exact time and enters Zombie
   ok(barTrack !== undefined && barTrack._type === 'WIDGET_BUTTON', 'progress bar track is a full-width BUTTON (emulator FILL_RECT clips rounded pills)')
   const barFill = created.find((w) => w._opts.h === 16 && w._opts.w === 0)
   ok(barFill !== undefined, 'progress bar fill starts at zero width so the empty track stays visible')
-  ok(created.every((w) => (w._opts.y ?? 0) + (w._opts.h ?? 0) <= 450), 'no CAPTCHA widget overflows the 450px screen (no scrolling)')
+  const snoozeWidget = created.find((w) => typeof w._opts.text === 'string' && w._opts.text.startsWith('Snooze'))
+  ok(snoozeWidget !== undefined && snoozeWidget._opts.y >= 450, 'Snooze is pushed below the fold and requires scrolling')
+  const visibleWidgets = created.filter((w) => {
+    if (w === snoozeWidget) return false
+    if (w._type === 'WIDGET_FILL_RECT' && (w._opts.h ?? 0) > 450) return false
+    return (w._opts.y ?? 0) < 450
+  })
+  ok(visibleWidgets.every((w) => (w._opts.y ?? 0) + (w._opts.h ?? 0) <= 450), 'visible CAPTCHA content fits the 450px screen')
 
   // Simulate walking 30 steps via the Step sensor's registered onChange callback
   sensorMock.__mock.steps.current = 130 // started at 100, +30 steps
@@ -370,6 +386,7 @@ console.log('\n5. page/ring.page.js: alarm fires at exact time and enters Zombie
   await tick() // wait for deferred _checkProgress setTimeout
   ok(ringPage.state.activeStrategy === null, 'completing steps clears active strategy')
   ok(alarmMock.__mock.active.size === 2, 'completing steps cancels the fallback alarm')
+  ok(animWidget.getProperty('ANIM_STATUS') === uiMock.anim_status.STOP, 'IMG_ANIM is stopped on challenge completion')
   ok(byText('✓ AWAKE!') !== undefined, 'success screen shows AWAKE!')
 
   const rearmed = getAlarms()[0]
@@ -489,6 +506,8 @@ console.log('\n7. page/ring.page.js: smart-wake check WITH a heart-rate rise wak
 {
   const { getAlarms } = await import('../alarm/repository.js')
   const alarm = getAlarms()[0]
+  const originalCaptcha = alarm.captcha
+  alarm.captcha = { type: 'none' } // no challenge: the ring screen keeps its Snooze button
   sensorMock.__mock.heartRate = { last: 78, resting: 60 } // +18 bpm -> above SMART_HR_DELTA
 
   uiMock.__mock.reset()
@@ -508,6 +527,7 @@ console.log('\n7. page/ring.page.js: smart-wake check WITH a heart-rate rise wak
   byText('Snooze 10m')._opts.click_func()
   ok(sensorMock.__mock.vibrations.some((v) => v.action === 'stop'), 'Snooze stops the vibration motor')
   ok(calledSafeExit(), 'Snooze exits the mini-program')
+  alarm.captcha = originalCaptcha
 }
 
 console.log('\n7c. page/ring.page.js: snooze disabled (OFF) renders no snooze buttons')
@@ -725,6 +745,32 @@ console.log('\n11b. captcha/progressive-base.js: bip5 320x380 stack fits without
   ok(bip5BarFill._opts.w === 17 && bip5BarFill._opts.radius === 8, 'fill radius stays clamped at half width for small fills')
   bip5Strategy.cleanup(true)
   ok(bip5Strategy._barLayout === null, 'cleanup releases the cached bar layout')
+  // Verify ZombieWalkStrategy (with IMG_ANIM) also fits bip5 320x380 screen without overflow
+  const { ZombieWalkStrategy } = await import('../captcha/strategies/zombie.js')
+  const bip5ZombieStrategy = new ZombieWalkStrategy()
+  const bip5ZombieWidgetList = []
+  bip5ZombieStrategy._ctx = {
+    trackWidget: (widgetInstance) => { bip5ZombieWidgetList.push(widgetInstance); return widgetInstance },
+    clearWidgets: () => {},
+    alarm: {},
+    config: {},
+  }
+  bip5ZombieStrategy._buildChallengeUI()
+  const bip5AnimWidget = bip5ZombieWidgetList.find((widgetInstance) => widgetInstance._type === 'WIDGET_IMG_ANIM')
+  ok(bip5AnimWidget !== undefined, 'bip5 zombie UI renders IMG_ANIM')
+  const bip5SnoozeWidget = bip5ZombieWidgetList.find((widgetInstance) => typeof widgetInstance._opts.text === 'string' && widgetInstance._opts.text.startsWith('Snooze'))
+  ok(bip5SnoozeWidget !== undefined && bip5SnoozeWidget._opts.y >= 380, 'bip5 Snooze is pushed below the fold and requires scrolling')
+  const bip5VisibleWidgets = bip5ZombieWidgetList.filter((widgetInstance) => {
+    if (widgetInstance === bip5SnoozeWidget) return false
+    if (widgetInstance._type === 'WIDGET_FILL_RECT' && (widgetInstance._opts.h ?? 0) > 380) return false
+    return (widgetInstance._opts.y ?? 0) < 380
+  })
+  ok(bip5VisibleWidgets.every((widgetInstance) => (widgetInstance._opts.y ?? 0) + (widgetInstance._opts.h ?? 0) <= 380), 'visible animated CAPTCHA content fits the 380px bip5 screen')
+  const bip5ZombieHeader = bip5ZombieWidgetList.find((widgetInstance) => widgetInstance._opts.text === 'ZOMBIE WALK')
+  ok(bip5ZombieHeader._opts.y >= 76, 'animated header respects the 76px status-bar safe floor on bip5')
+  bip5ZombieStrategy.cleanup(true)
+  ok(bip5AnimWidget.getProperty('ANIM_STATUS') === uiMock.anim_status.STOP, 'bip5 IMG_ANIM is stopped on cleanup')
+
 
   resetBip5Cache()
   deviceMock.__mock.reset()

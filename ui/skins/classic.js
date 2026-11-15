@@ -1,7 +1,7 @@
 import { createWidget, widget, align, text_style } from '@zos/ui'
 import { px } from '@zos/utils'
 import { COLOR, DESIGN_WIDTH } from '../theme'
-import { getDevice, isRoundScreen, centerX } from '../layout'
+import { getDevice, isRoundScreen, centerX, devicePx } from '../layout'
 import { RingSkin } from './base'
 
 /**
@@ -27,8 +27,8 @@ export class ClassicRingSkin extends RingSkin {
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(0),
-        w: px(deviceWidth),
-        h: px(deviceHeight),
+        w: devicePx(deviceWidth),
+        h: devicePx(deviceHeight),
         color: COLOR.background,
       })
     )
@@ -39,7 +39,7 @@ export class ClassicRingSkin extends RingSkin {
     const messageWidth = isRound ? 320 : (deviceWidth - 32)
     tracker.track(
       createWidget(widget.TEXT, {
-        x: px(centerX(messageWidth, deviceWidth)),
+        x: devicePx(centerX(messageWidth, deviceWidth)),
         y: px(messageY),
         w: px(messageWidth),
         h: px(messageHeight),
@@ -60,7 +60,7 @@ export class ClassicRingSkin extends RingSkin {
     const timeWidth = isRound ? 360 : (deviceWidth - 16)
     tracker.track(
       createWidget(widget.TEXT, {
-        x: px(centerX(timeWidth, deviceWidth)),
+        x: devicePx(centerX(timeWidth, deviceWidth)),
         y: px(timeY),
         w: px(timeWidth),
         h: px(timeHeight),
@@ -85,9 +85,9 @@ export class ClassicRingSkin extends RingSkin {
       // Snooze action button (left side)
       tracker.track(
         createWidget(widget.BUTTON, {
-          x: px(startX),
+          x: devicePx(startX),
           y: px(buttonY),
-          w: px(buttonWidth),
+          w: devicePx(buttonWidth),
           h: px(buttonHeight),
           radius: px(20),
           normal_color: COLOR.surfaceAlt,
@@ -104,7 +104,7 @@ export class ClassicRingSkin extends RingSkin {
         createWidget(widget.BUTTON, {
           x: px(startX + buttonWidth + buttonGap),
           y: px(buttonY),
-          w: px(buttonWidth),
+          w: devicePx(buttonWidth),
           h: px(buttonHeight),
           radius: px(20),
           normal_color: COLOR.primary,
@@ -120,7 +120,7 @@ export class ClassicRingSkin extends RingSkin {
       const dismissButtonWidth = isRound ? 300 : (deviceWidth - 48)
       tracker.track(
         createWidget(widget.BUTTON, {
-          x: px(centerX(dismissButtonWidth, deviceWidth)),
+          x: devicePx(centerX(dismissButtonWidth, deviceWidth)),
           y: px(buttonY),
           w: px(dismissButtonWidth),
           h: px(buttonHeight),
@@ -147,8 +147,8 @@ export class ClassicRingSkin extends RingSkin {
       createWidget(widget.FILL_RECT, {
         x: px(0),
         y: px(0),
-        w: px(deviceWidth),
-        h: px(deviceHeight),
+        w: devicePx(deviceWidth),
+        h: devicePx(deviceHeight),
         color: COLOR.background,
       })
     )
@@ -156,7 +156,7 @@ export class ClassicRingSkin extends RingSkin {
     const messageWidth = isRound ? 320 : (deviceWidth - 32)
     tracker.track(
       createWidget(widget.TEXT, {
-        x: px(centerX(messageWidth, deviceWidth)),
+        x: devicePx(centerX(messageWidth, deviceWidth)),
         y: px(isRound ? 160 : 140),
         w: px(messageWidth),
         h: px(120),

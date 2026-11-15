@@ -1,6 +1,6 @@
 import { createWidget, widget } from '@zos/ui'
 import { px } from '@zos/utils'
-import { COLOR, getCenteredBounds } from '../ui'
+import { COLOR, getCenteredBounds, devicePx } from '../ui'
 import { DEFAULT_SNOOZE_MINUTES } from '../alarm'
 
 /**
