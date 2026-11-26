@@ -27,6 +27,10 @@ using the officially recommended `@zeppos/zeus-cli` toolchain and the modern
   from the main screen (version footer) showing installed version,
   active OS timers, timer self-healing (`reconcileTimers`), vibration test, and multi-page
   **QR Code log export** to easily scan flight-recorder diagnostic events directly with a smartphone.
+- **Widget**: swipe left from the watchface for a countdown to the next alarm,
+  three rows (enabled first, then disabled) and click-only controls — tap a row
+  to edit, its pill to toggle, `+ New alarm` to add. Widgets cannot scroll, so
+  extra alarms collapse into `+N more`.
 - Alarms persist across reboots (native OS timers created with
   `store: true`) and are stored on-device with `@zos/storage`.
 

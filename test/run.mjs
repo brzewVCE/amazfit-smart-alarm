@@ -57,6 +57,11 @@ globalThis.App = (def) => {
   return def
 }
 globalThis.getApp = () => currentApp
+const registeredWidgets = []
+globalThis.SecondaryWidget = (def) => {
+  registeredWidgets.push(def)
+  return def
+}
 
 resetAllMocks()
 
@@ -67,9 +72,11 @@ await import('../page/index.page.js')
 await import('../page/edit.page.js')
 await import('../page/ring.page.js')
 await import('../page/diag.page.js')
+await import('../secondary-widget/index.js')
 
 const appDef = currentApp._def
 const [indexPage, editPage, ringPage, diagPage] = registeredPages
+const [alarmWidget] = registeredWidgets
 
 // Helpers to search what the mock UI has rendered:
 const byType = (type) => uiMock.__mock.created.find((w) => w._type === type)
@@ -1473,6 +1480,109 @@ console.log('\n22. app.json: designWidth matches the 390x450 panel (Amazfit Acti
   ok(app.targets.rome.designWidth === 390, 'rome target uses designWidth 390 for its 390x450 panel')
   ok(app.targets.romew.designWidth === 390, 'romew target uses designWidth 390 for its 390x450 panel')
   ok(app.targets.active.designWidth === 390, 'active target uses designWidth 390')
+}
+
+
+console.log('\n23. secondary-widget/index.js: countdown, ordering, quick toggle')
+{
+  const { formatCountdown } = await import('../ui/formatters.js')
+  const { getNextAlarm } = await import('../alarm/scheduler.js')
+  const { createDraftAlarm } = await import('../alarm/model.js')
+  const { saveAlarms, getAlarms: loadAlarms } = await import('../alarm/repository.js')
+
+  // formatCountdown boundaries (pure): minute granularity, no seconds noise.
+  const base = new Date(2026, 0, 7, 10, 0, 0)
+  const sec = 1000
+  const ts = (secondsAhead) => Math.floor(base.getTime() / 1000) + secondsAhead
+  ok(formatCountdown(ts(7 * 3600 + 24 * 60), base) === '7h 24m', 'countdown renders hours and minutes')
+  ok(formatCountdown(ts(59 * 60), base) === '59m', 'countdown under an hour drops the hours part')
+  ok(formatCountdown(ts(59), base) === '<1m', 'countdown under a minute is shown as <1m')
+  ok(formatCountdown(ts(-5), base) === 'now', 'countdown in the past is shown as now')
+
+  // getNextAlarm ignores disabled alarms.
+  const now = new Date()
+  const nearHour = (now.getHours() + 1) % 24
+  const farHour = (now.getHours() + 3) % 24
+  const nearAlarm = { ...createDraftAlarm(), id: 11, hour: nearHour, minute: 5, days: 0b1111111, enabled: true }
+  const farAlarm = { ...createDraftAlarm(), id: 12, hour: farHour, minute: 5, days: 0b1111111, enabled: true }
+  const offAlarm = { ...createDraftAlarm(), id: 13, hour: (now.getHours() + 2) % 24, minute: 30, days: 0, enabled: false }
+  const offLateAlarm = { ...createDraftAlarm(), id: 14, hour: 23, minute: 59, days: 0, enabled: false }
+  resetAllMocks()
+  saveAlarms([offLateAlarm, farAlarm, offAlarm, nearAlarm])
+
+  ok(getNextAlarm([nearAlarm, offAlarm]).alarm.id === nearAlarm.id, 'getNextAlarm skips disabled alarms')
+  ok(getNextAlarm([offAlarm]) === null, 'getNextAlarm returns null when every alarm is off')
+
+  alarmWidget.state = { tracker: new WidgetTracker() }
+  alarmWidget.build()
+
+  const widgetButtons = uiMock.__mock.created.filter((w) => w._type === 'WIDGET_BUTTON')
+  const rowButtons = widgetButtons.filter((w) => /^\d\d:\d\d · /.test(String(w._opts.text)))
+  ok(rowButtons.length === 3, 'widget shows at most three alarm rows')
+  ok(String(rowButtons[0]._opts.text).startsWith(`${String(nearHour).padStart(2, '0')}:05`), 'enabled alarms come first, soonest first')
+  ok(String(rowButtons[1]._opts.text).startsWith(`${String(farHour).padStart(2, '0')}:05`), 'second enabled alarm follows in countdown order')
+  ok(String(rowButtons[2]._opts.text).startsWith(String(offAlarm.hour).padStart(2, '0') + ':30'), 'disabled alarms follow, ordered by clock time')
+
+  ok(widgetButtons.some((w) => /^\+1 more$/.test(String(w._opts.text))), 'hidden alarms are summarised as +N more')
+  ok(widgetButtons.some((w) => /^\+ New alarm$/.test(String(w._opts.text))), 'widget offers an add-alarm row')
+  const countdownButton = widgetButtons.find((w) => /^(\d+h \d+m|\d+m|<1m|now)$/.test(String(w._opts.text)))
+  ok(countdownButton !== undefined, 'widget renders a countdown to the next enabled alarm')
+
+  // Row tap opens the editor for that alarm.
+  routerMock.__mock.reset()
+  rowButtons[0]._opts.click_func()
+  ok(
+    routerMock.__mock.calls.some(
+      (c) => c.fn === 'push' && c.opts?.url === 'page/edit.page' && c.opts?.params === `id=${nearAlarm.id}`
+    ),
+    'tapping a row opens that alarm in the editor'
+  )
+
+  // Pill tap toggles the alarm and reschedules/cancels the native timer.
+  const { scheduleAlarm: scheduleNative } = await import('../alarm/scheduler.js')
+  alarmMock.__mock.reset()
+  scheduleNative(loadAlarms().find((a) => a.id === nearAlarm.id))
+  const liveTimersBefore = alarmMock.__mock.active.size
+  ok(liveTimersBefore > 0, 'sanity: the enabled alarm holds a native timer')
+  alarmWidget.build()
+  const toggleButtons = uiMock.__mock.created.filter(
+    (w) => w._type === 'WIDGET_BUTTON' && w._opts.text === '' && w._opts.w === 40
+  )
+  ok(toggleButtons.length === 3, 'each row has a clickable toggle pill')
+  toggleButtons[0]._opts.click_func()
+  const reloaded = loadAlarms().find((a) => a.id === nearAlarm.id)
+  ok(reloaded.enabled === false, 'tapping the pill disables the alarm and persists it')
+  ok(alarmMock.__mock.active.size < liveTimersBefore, 'disabling from the widget cancels the native timer')
+
+  // With every alarm off the header states it instead of a countdown.
+  saveAlarms([offAlarm])
+  alarmWidget.build()
+  ok(
+    uiMock.__mock.created.some((w) => String(w._opts.text) === 'No active alarm'),
+    'widget says "No active alarm" when everything is disabled'
+  )
+  saveAlarms([])
+  alarmWidget.build()
+  ok(
+    uiMock.__mock.created.some((w) => String(w._opts.text) === 'No alarms'),
+    'widget says "No alarms" on an empty list'
+  )
+}
+
+
+console.log('\n24. secondary-widget/index.js: device-safe imports only')
+{
+  const fs = await import('fs')
+  const source = fs.readFileSync(new URL('../secondary-widget/index.js', import.meta.url), 'utf8')
+  const importSources = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1])
+  // The barrels re-export modules that touch @zos/sensor and @zos/settings. A
+  // widget context does not provide them, and the failure mode is a silent
+  // system placeholder on the watch, so it cannot be caught at runtime.
+  ok(
+    importSources.every((src) => !['../alarm', '../alarm/index', '../ui', '../ui/index'].includes(src)),
+    'widget imports leaf modules, never the alarm/ui barrels'
+  )
+  ok(importSources.includes('@zos/ui') && importSources.includes('@zos/router'), 'widget imports the UI and router APIs directly')
 }
 
 

@@ -29,6 +29,7 @@ export {
 
 export {
   computeNextTimestamp,
+  getNextAlarm,
   cancelNative,
   cancelIfSet,
   cancelAllNative,

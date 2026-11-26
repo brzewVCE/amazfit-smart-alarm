@@ -48,6 +48,28 @@ export function computeNextTimestamp(hour, minute, days, from = new Date()) {
   return Math.floor(base.getTime() / 1000)
 }
 
+/**
+ * Picks the enabled alarm that fires soonest. Disabled alarms never contribute
+ * to the countdown, so they are ignored here.
+ *
+ * @param {import('./model').Alarm[]} [alarmList]
+ * @param {Date} [from=new Date()]
+ * @returns {{ alarm: import('./model').Alarm, targetTime: number } | null}
+ */
+export function getNextAlarm(alarmList = null, from = new Date()) {
+  const list = Array.isArray(alarmList) ? alarmList : getAlarms()
+  let best = null
+  for (let i = 0; i < list.length; i++) {
+    const alarm = list[i]
+    if (!alarm || !alarm.enabled) continue
+    const targetTime = computeNextTimestamp(alarm.hour, alarm.minute, alarm.days, from)
+    if (!best || targetTime < best.targetTime) {
+      best = { alarm, targetTime }
+    }
+  }
+  return best
+}
+
 export function toRawAlarmId(item) {
   if (!item) return 0
   return typeof item === 'object' && item !== null ? Number(item.id) || 0 : Number(item) || 0

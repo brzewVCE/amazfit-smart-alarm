@@ -149,6 +149,24 @@ this. Screenshots in `artifacts/sim/active/` were taken with 390.
 - Same structure as Zombie Walk, with jumps counter and animation.
 - Completion shows `✓ AWAKE!`.
 
+### 12 — Widget
+
+Add it first: Settings → Preferences → Widget → `+` → **Smart Alarm** → `✓`
+(the ✓ is required, leaving the screen without it discards the choice), then
+swipe left from the watchface.
+
+- Header `NEXT ALARM` with a countdown (`21h 6m`, `48m`, `<1m`, `now`), never blank.
+- `+ New alarm` row opens a fresh alarm editor.
+- Up to 3 rows `HH:MM · days`; enabled rows first ordered by next fire time, then
+  disabled rows by clock time; overflow shows `+N more` and opens the list.
+- Tapping a row opens that alarm; tapping its pill toggles it on the spot and the
+  countdown follows immediately (`No active alarm` when everything is off).
+- Tapping the countdown opens the alarm list.
+- No scrolling — by design, widgets cannot scroll.
+- A blank page with the date and a gear is the system placeholder: the widget
+  crashed. The usual cause is importing a barrel (`../alarm`, `../ui`) that pulls
+  `@zos/sensor` / `@zos/settings`; the widget may only import leaf modules.
+
 ### 11 — Dev Menu
 
 - Version, timer status, `Test Vibrator`, `Clear Logs`, `Export QR`.

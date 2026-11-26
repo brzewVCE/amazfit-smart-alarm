@@ -5,8 +5,8 @@
     "appName": "Smart Alarm",
     "appType": "app",
     "version": {
-      "code": 13,
-      "name": "1.2.10"
+      "code": 15,
+      "name": "1.2.12"
     },
     "icon": "icon.png",
     "vender": "amazfit-smart-alarm",
@@ -50,6 +50,18 @@
     },
     "romew": {
       "module": {
+        "secondary-widget": {
+          "widgets": [
+            {
+              "path": "secondary-widget/index",
+              "icon": "icon.png",
+              "name": "Smart Alarm",
+              "runtime": {
+                "type": "js"
+              }
+            }
+          ]
+        },
         "page": {
           "pages": [
             "page/index.page",
@@ -69,6 +81,18 @@
     },
     "rome": {
       "module": {
+        "secondary-widget": {
+          "widgets": [
+            {
+              "path": "secondary-widget/index",
+              "icon": "icon.png",
+              "name": "Smart Alarm",
+              "runtime": {
+                "type": "js"
+              }
+            }
+          ]
+        },
         "page": {
           "pages": [
             "page/index.page",
@@ -158,6 +182,18 @@
     },
     "active": {
       "module": {
+        "secondary-widget": {
+          "widgets": [
+            {
+              "path": "secondary-widget/index",
+              "icon": "icon.png",
+              "name": "Smart Alarm",
+              "runtime": {
+                "type": "js"
+              }
+            }
+          ]
+        },
         "page": {
           "pages": [
             "page/index.page",
