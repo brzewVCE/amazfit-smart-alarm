@@ -1,11 +1,12 @@
 {
   "name": "amazfit-smart-alarm",
   "type": "module",
-  "version": "1.2.8",
+  "version": "1.2.10",
   "description": "Smart Alarm mini-program for Amazfit Bip Max, built on Zepp OS.",
   "scripts": {
     "dev": "zeus dev",
     "preview": "zeus preview",
+    "install:watch": "bash scripts/install_watch.sh",
     "build": "echo \"\" | zeus build",
     "doctor": "zeus doctor",
     "inspo": "bash scripts/fetch_inspo.sh",

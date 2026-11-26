@@ -879,7 +879,7 @@ Page({
           },
         })
       )
-      currentY += switchH + 12
+      currentY += switchH + 10
 
       // 2 numeric parameters rendered when challenge is enabled
       if (isChallengeEnabled) {
@@ -905,22 +905,22 @@ Page({
             x: devicePx(cardX),
             y: px(currentY),
             w: devicePx(cardWidth),
-            h: px(32),
+            h: px(26),
             text: targetLabel,
-            text_size: px(24),
+            text_size: px(20),
             color: COLOR.textDim,
             align_h: align.LEFT,
             align_v: align.CENTER_V,
           })
         )
-        currentY += 32 + 10
+        currentY += 26 + 6
 
         this.track(
           createWidget(widget.BUTTON, {
             x: devicePx(cardX),
             y: px(currentY),
             w: devicePx(buttonWidth),
-            h: px(58),
+            h: px(52),
             radius: px(16),
             normal_color: COLOR.surface,
             press_color: COLOR.surfaceAlt,
@@ -942,7 +942,7 @@ Page({
             x: px(textX),
             y: px(currentY),
             w: px(textWidth),
-            h: px(58),
+            h: px(52),
             text: `${challengeConfig.target} ${targetUnit}`,
             text_size: px(26),
             color: COLOR.primary,
@@ -956,7 +956,7 @@ Page({
             x: px(rightButtonX),
             y: px(currentY),
             w: devicePx(buttonWidth),
-            h: px(58),
+            h: px(52),
             radius: px(16),
             normal_color: COLOR.surface,
             press_color: COLOR.surfaceAlt,
@@ -972,7 +972,7 @@ Page({
             },
           })
         )
-        currentY += 58 + 16
+        currentY += 52 + 10
 
         // Parameter 2: Timeout duration
         const timeoutMin = 30
@@ -987,22 +987,22 @@ Page({
             x: devicePx(cardX),
             y: px(currentY),
             w: devicePx(cardWidth),
-            h: px(32),
+            h: px(26),
             text: 'Timeout (resumes alarm):',
-            text_size: px(24),
+            text_size: px(20),
             color: COLOR.textDim,
             align_h: align.LEFT,
             align_v: align.CENTER_V,
           })
         )
-        currentY += 32 + 10
+        currentY += 26 + 6
 
         this.track(
           createWidget(widget.BUTTON, {
             x: devicePx(cardX),
             y: px(currentY),
             w: devicePx(buttonWidth),
-            h: px(58),
+            h: px(52),
             radius: px(16),
             normal_color: COLOR.surface,
             press_color: COLOR.surfaceAlt,
@@ -1024,7 +1024,7 @@ Page({
             x: px(textX),
             y: px(currentY),
             w: px(textWidth),
-            h: px(58),
+            h: px(52),
             text: formatDuration(challengeConfig.timeoutSec),
             text_size: px(26),
             color: COLOR.primary,
@@ -1038,7 +1038,7 @@ Page({
             x: px(rightButtonX),
             y: px(currentY),
             w: devicePx(buttonWidth),
-            h: px(58),
+            h: px(52),
             radius: px(16),
             normal_color: COLOR.surface,
             press_color: COLOR.surfaceAlt,
@@ -1054,7 +1054,7 @@ Page({
             },
           })
         )
-        currentY += 58 + 20
+        currentY += 52 + 12
       }
     })
 
@@ -1465,20 +1465,15 @@ Page({
     // CAPTCHA settings button
     this.ensureCaptchaConfig()
     const activeChallenges = getActiveChallenges(alarm.captcha)
+    // The row is a single-line BUTTON: a summary suffix made the label wider
+    // than the card, so Zepp OS clipped it on both ends. Details live in the
+    // CAPTCHA menu; the row only names the challenge.
     let captchaLabel = 'CAPTCHA: None'
     if (activeChallenges.length === 1) {
-      const single = activeChallenges[0]
-      const strategy = getCaptcha(single.type)
-      const summaryText = typeof strategy.getSummary === 'function' ? strategy.getSummary(single) : ''
-      if (isRound || !summaryText) {
-        captchaLabel = `CAPTCHA: ${strategy.label || 'Challenge'}`
-      } else {
-        captchaLabel = `CAPTCHA: ${strategy.label} (${summaryText})`
-      }
+      const strategy = getCaptcha(activeChallenges[0].type)
+      captchaLabel = `CAPTCHA: ${strategy.label || 'Challenge'}`
     } else if (activeChallenges.length > 1) {
-      captchaLabel = isRound
-        ? `CAPTCHA: Chain (${activeChallenges.length})`
-        : `CAPTCHA: Chain (${activeChallenges.length} challenges)`
+      captchaLabel = `CAPTCHA: Chain (${activeChallenges.length})`
     }
     this.track(
       createWidget(widget.BUTTON, {

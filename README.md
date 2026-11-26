@@ -24,7 +24,7 @@ using the officially recommended `@zeppos/zeus-cli` toolchain and the modern
 - Ringing screen with **Snooze** (9 minutes) and **Dismiss**, using a
   repeating call-style vibration until acknowledged.
 - **Dev Menu & Diagnostics**: Dedicated developer settings screen accessible
-  from the main screen (`⚙` button or version footer) showing installed version,
+  from the main screen (version footer) showing installed version,
   active OS timers, timer self-healing (`reconcileTimers`), vibration test, and multi-page
   **QR Code log export** to easily scan flight-recorder diagnostic events directly with a smartphone.
 - Alarms persist across reboots (native OS timers created with

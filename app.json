@@ -5,8 +5,8 @@
     "appName": "Smart Alarm",
     "appType": "app",
     "version": {
-      "code": 11,
-      "name": "1.2.8"
+      "code": 13,
+      "name": "1.2.10"
     },
     "icon": "icon.png",
     "vender": "amazfit-smart-alarm",
@@ -65,7 +65,7 @@
           "deviceSource": 10223875
         }
       ],
-      "designWidth": 432
+      "designWidth": 390
     },
     "rome": {
       "module": {
@@ -88,7 +88,7 @@
           "deviceSource": 10223873
         }
       ],
-      "designWidth": 432
+      "designWidth": 390
     },
     "milanw": {
       "module": {

@@ -5,9 +5,11 @@ import { setScrollMode, SCROLL_MODE_FREE } from '@zos/page'
 import { getAlarms, upsertAlarm, scheduleAlarm, cancelNative, APP_VERSION } from '../alarm'
 import { COLOR, formatTime, daysSummary, WidgetTracker, isRoundScreen, getCenteredBounds, centerX, getDevice, devicePx, DESIGN_WIDTH } from '../ui'
 
-const ROW_GAP = 12
-const CARD_HEIGHT = 84
-const BOTTOM_SPACER_HEIGHT = 120
+const LIST_SCALE = 2
+const ROW_GAP = 12 * LIST_SCALE
+const CARD_HEIGHT = 84 * LIST_SCALE
+const ADD_ROW_HEIGHT = 60
+const BOTTOM_SPACER_HEIGHT = 120 * LIST_SCALE
 
 function enableFreeScroll() {
   try {
@@ -92,15 +94,39 @@ Page({
     const isRound = isRoundScreen()
     const device = getDevice()
     const deviceWidth = device.width || DESIGN_WIDTH
-    const deviceHeight = device.height || 450
 
 
     const alarms = getAlarms()
       .slice()
       .sort((firstAlarm, secondAlarm) => firstAlarm.hour * 60 + firstAlarm.minute - (secondAlarm.hour * 60 + secondAlarm.minute))
 
+    const openNewAlarm = () => {
+      push({ url: 'page/edit.page', params: 'id=0' })
+    }
+
+    // Add-alarm row is the first item of the list content: it can never sit on
+    // top of a card and it is reachable without scrolling.
+    const listTop = isRound ? 84 : 72
+    const addBounds = getCenteredBounds(listTop, ADD_ROW_HEIGHT, isRound ? 360 : (deviceWidth - 32))
+    this.track(
+      createWidget(widget.BUTTON, {
+        x: devicePx(addBounds.x),
+        y: px(listTop),
+        w: devicePx(addBounds.w),
+        h: px(ADD_ROW_HEIGHT),
+        radius: px(18),
+        normal_color: COLOR.surface,
+        press_color: COLOR.surfaceAlt,
+        text: '+ New alarm',
+        text_size: px(26),
+        color: COLOR.primary,
+        click_func: openNewAlarm,
+      })
+    )
+    let currentY = listTop + ADD_ROW_HEIGHT + ROW_GAP
+
     if (alarms.length === 0) {
-      const emptyY = isRound ? 120 : 100
+      const emptyY = currentY + 24
       const emptyBounds = getCenteredBounds(emptyY, 80, isRound ? 340 : (deviceWidth - 32))
       this.track(
         createWidget(widget.TEXT, {
@@ -108,7 +134,7 @@ Page({
           y: px(emptyY),
           w: devicePx(emptyBounds.w),
           h: px(80),
-          text: 'No alarms yet.\nTap + to add one.',
+          text: 'No alarms yet.',
           text_size: px(26),
           color: COLOR.textDim,
           align_h: align.CENTER_H,
@@ -128,7 +154,7 @@ Page({
           radius: px(24),
           normal_color: COLOR.surface,
           press_color: COLOR.surfaceAlt,
-          text: `⚙ Dev Menu & Logs (v${APP_VERSION})`,
+          text: `Dev Menu & Logs (v${APP_VERSION})`,
           text_size: px(18),
           color: COLOR.primary,
           click_func: () => {
@@ -137,9 +163,6 @@ Page({
         })
       )
     } else {
-      const listTop = isRound ? 84 : 72
-      let currentY = listTop
-
       alarms.forEach((alarm, alarmIndex) => {
         const cardBounds = getCenteredBounds(
           currentY,
@@ -164,7 +187,7 @@ Page({
             y: px(currentY),
             w: devicePx(cardWidth),
             h: px(CARD_HEIGHT),
-            radius: px(20),
+            radius: px(20 * LIST_SCALE),
             normal_color: alarmCardNormalColor,
             press_color: alarmCardPressColor,
             text: '',
@@ -172,24 +195,28 @@ Page({
           })
         )
 
-        // Alarm Time Display (Line 1, large bold)
+        // Alarm Time Display (Line 1, large bold). The text sits above the
+        // card button and swallows touches, so it needs its own tap handler.
+        // CLICK_UP (not CLICK_DOWN) only fires once the framework has decided
+        // the gesture is a tap, so dragging over the text scrolls the list.
         const alarmTimeText = formatTime(alarm.hour, alarm.minute)
         const alarmTimeWidget = this.track(
           createWidget(widget.TEXT, {
-            x: px(cardX + 18),
-            y: px(currentY + 12),
-            w: px(cardWidth - 110),
-            h: px(38),
+            x: devicePx(cardX) + px(18 * LIST_SCALE),
+            y: px(currentY + 12 * LIST_SCALE),
+            w: devicePx(cardWidth) - px(130),
+            h: px(38 * LIST_SCALE),
             text: alarmTimeText,
-            text_size: px(36),
+            text_size: px(36 * LIST_SCALE),
             color: alarm.enabled ? COLOR.text : COLOR.textDim,
             align_h: align.LEFT,
             align_v: align.CENTER_V,
             text_style: text_style.NONE,
+            click_func: onCardClick,
           })
         )
         try {
-          alarmTimeWidget.addEventListener(event.CLICK_DOWN, onCardClick)
+          alarmTimeWidget.addEventListener(event.CLICK_UP, onCardClick)
         } catch (listenerError) {}
 
         // Alarm Subtitle Display (Line 2, smaller days/smart summary)
@@ -198,35 +225,36 @@ Page({
           : daysSummary(alarm.days)
         const alarmSubtitleWidget = this.track(
           createWidget(widget.TEXT, {
-            x: px(cardX + 18),
-            y: px(currentY + 50),
-            w: px(cardWidth - 110),
-            h: px(24),
+            x: devicePx(cardX) + px(18 * LIST_SCALE),
+            y: px(currentY + 50 * LIST_SCALE),
+            w: devicePx(cardWidth) - px(130),
+            h: px(24 * LIST_SCALE),
             text: alarmSubtitleText,
-            text_size: px(18),
+            text_size: px(18 * LIST_SCALE),
             color: COLOR.textDim,
             align_h: align.LEFT,
             align_v: align.CENTER_V,
             text_style: text_style.NONE,
+            click_func: onCardClick,
           })
         )
         try {
-          alarmSubtitleWidget.addEventListener(event.CLICK_DOWN, onCardClick)
+          alarmSubtitleWidget.addEventListener(event.CLICK_UP, onCardClick)
         } catch (listenerError) {}
 
         // Vector Toggle Switch pill background
         const switchW = 64
         const switchH = 38
         const switchR = 19
-        const switchX = cardX + cardWidth - switchW - 14
-        const switchY = currentY + Math.floor((CARD_HEIGHT - switchH) / 2)
+        const switchX = devicePx(cardX) + devicePx(cardWidth) - devicePx(switchW) - px(20)
+        const switchY = px(currentY) + Math.floor((px(CARD_HEIGHT) - devicePx(switchH)) / 2)
         this.track(
           createWidget(widget.BUTTON, {
             x: devicePx(switchX),
-            y: px(switchY),
-            w: px(switchW),
-            h: px(switchH),
-            radius: px(switchR),
+            y: devicePx(switchY),
+            w: devicePx(switchW),
+            h: devicePx(switchH),
+            radius: devicePx(switchR),
             normal_color: alarm.enabled ? COLOR.primary : COLOR.border,
             press_color: COLOR.primaryDim,
             text: '',
@@ -239,15 +267,17 @@ Page({
 
         // Switch knob (white circle)
         const knobSize = 30
-        const knobX = alarm.enabled ? (switchX + switchW - knobSize - 4) : (switchX + 4)
-        const knobY = switchY + 4
+        const knobX = alarm.enabled
+          ? (switchX + devicePx(switchW) - devicePx(knobSize) - devicePx(4))
+          : (switchX + devicePx(4))
+        const knobY = switchY + devicePx(4)
         this.track(
           createWidget(widget.BUTTON, {
             x: devicePx(knobX),
-            y: px(knobY),
-            w: px(knobSize),
-            h: px(knobSize),
-            radius: px(knobSize / 2),
+            y: devicePx(knobY),
+            w: devicePx(knobSize),
+            h: devicePx(knobSize),
+            radius: devicePx(knobSize / 2),
             normal_color: 0xffffff,
             press_color: 0xffffff,
             text: '',
@@ -262,9 +292,9 @@ Page({
         this.track(
           createWidget(widget.SLIDE_SWITCH, {
             x: devicePx(switchX),
-            y: px(switchY),
-            w: px(switchW),
-            h: px(switchH),
+            y: devicePx(switchY),
+            w: devicePx(switchW),
+            h: devicePx(switchH),
             select_bg: 'switch_on.png',
             un_select_bg: 'switch_off.png',
             slide_src: 'switch_knob.png',
@@ -289,7 +319,7 @@ Page({
         isNavigatingToDiag = true
         push({ url: 'page/diag.page' })
       }
-      const badgeWidget = this.track(
+      this.track(
         createWidget(widget.BUTTON, {
           x: devicePx(badgeX),
           y: px(currentY + 16),
@@ -304,9 +334,6 @@ Page({
           click_func: openDiagPage,
         })
       )
-      try {
-        badgeWidget.addEventListener(event.CLICK_DOWN, openDiagPage)
-      } catch (listenerError) {}
       currentY += 36 + 24
 
       // Bottom scroll spacer
@@ -320,47 +347,6 @@ Page({
         })
       )
     }
-
-    // Floating Action Button (+) rendered on the topmost layer
-    const fabSize = 76
-    const fabX = isRound ? centerX(fabSize, deviceWidth) : (deviceWidth - fabSize - 20)
-    const fabY = isRound ? (deviceHeight - fabSize - 36) : (deviceHeight - fabSize - 20)
-    const onAddAlarmClick = () => {
-      push({ url: 'page/edit.page', params: 'id=0' })
-    }
-
-    this.track(
-      createWidget(widget.BUTTON, {
-        x: devicePx(fabX),
-        y: px(fabY),
-        w: px(fabSize),
-        h: px(fabSize),
-        radius: px(fabSize / 2),
-        normal_color: COLOR.primary,
-        press_color: COLOR.primaryDim,
-        text: '',
-        click_func: onAddAlarmClick,
-      })
-    )
-
-    const fabTextWidget = this.track(
-      createWidget(widget.TEXT, {
-        x: devicePx(fabX),
-        y: px(fabY - 6),
-        w: px(fabSize),
-        h: px(fabSize),
-        text: '+',
-        text_size: px(46),
-        color: COLOR.background,
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text_style: text_style.NONE,
-        click_func: onAddAlarmClick,
-      })
-    )
-    try {
-      fabTextWidget.addEventListener(event.CLICK_DOWN, onAddAlarmClick)
-    } catch (listenerError) {}
   },
 
   onDestroy() {

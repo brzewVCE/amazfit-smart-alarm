@@ -143,8 +143,8 @@ console.log('\n2. page/index.page.js: empty state')
 {
   resetAllMocks()
   indexPage.build()
-  ok(byText('No alarms yet.\nTap + to add one.') !== undefined, 'empty alarm list shows the empty-state message')
-  ok(byText('+') !== undefined, 'add button is always rendered')
+  ok(byText('No alarms yet.') !== undefined, 'empty alarm list shows the empty-state message')
+  ok(byText('+ New alarm') !== undefined, 'add-alarm row is always rendered')
 }
 
 console.log('\n3. page/edit.page.js: create a new alarm end to end')
@@ -1462,6 +1462,19 @@ console.log('\n21. Release Verification: Version Consistency across Manifests')
   ok(APP_VERSION === app.app.version.name, 'app.json version name matches alarm/version.js')
   ok(APP_BUILD_CODE === app.app.version.code, 'app.json version code matches alarm/version.js')
 }
+
+console.log('\n22. app.json: designWidth matches the 390x450 panel (Amazfit Active 2 / Rome)')
+{
+  const fs = await import('fs')
+  const app = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8'))
+  // `rome` and `romew` build zpks for 390x450 screens. px() scales by
+  // deviceWidth / designWidth, so a 432 designWidth renders every screen 10%
+  // too small and left of centre on that hardware.
+  ok(app.targets.rome.designWidth === 390, 'rome target uses designWidth 390 for its 390x450 panel')
+  ok(app.targets.romew.designWidth === 390, 'romew target uses designWidth 390 for its 390x450 panel')
+  ok(app.targets.active.designWidth === 390, 'active target uses designWidth 390')
+}
+
 
 console.log(`\nALL ${passCount} CHECKS PASSED`)
 process.exit(0)
