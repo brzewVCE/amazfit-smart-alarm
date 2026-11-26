@@ -289,6 +289,11 @@ def render_html_template(template_path, context):
 
 def create_handler(repo_root, dist_dir, template_path):
     class InstallerHTTPHandler(http.server.BaseHTTPRequestHandler):
+        # A phone that connects and then goes away must not pin the handler
+        # thread forever: without a timeout a single half-open socket blocks
+        # every later request.
+        timeout = 15
+
         def log_message(self, format, *args):
             sys.stderr.write(f"[{datetime.now().strftime('%H:%M:%S')}] {args[0]} - {args[1]}\n")
 
@@ -392,6 +397,17 @@ def create_handler(repo_root, dist_dir, template_path):
 
     return InstallerHTTPHandler
 
+class ThreadingInstallerServer(http.server.ThreadingHTTPServer):
+    """Threaded so one slow or abandoned client cannot block everyone else."""
+
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def handle_error(self, request, client_address):
+        # Phones abort downloads constantly; that is noise, not a server fault.
+        pass
+
+
 def main():
     parser = argparse.ArgumentParser(description="Gadgetbridge QR Installer for Amazfit Smart Alarm")
     parser.add_argument("--ip", help="Override LAN IP address (default: auto-detected Wi-Fi/Ethernet IP)")
@@ -415,7 +431,7 @@ def main():
     for p in range(port, port + 10):
         try:
             handler_class = create_handler(repo_root, dist_dir, template_path)
-            server = http.server.HTTPServer(("", p), handler_class)
+            server = ThreadingInstallerServer(("", p), handler_class)
             port = p
             break
         except OSError:
