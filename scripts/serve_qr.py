@@ -11,6 +11,7 @@ import http.server
 import io
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -269,10 +270,20 @@ def unpack_packages(dist_dir, repo_root=None):
     return packages
 
 def render_html_template(template_path, context):
-    """Loads and renders the HTML template with given context variables."""
+    """Loads and renders the HTML template with given context variables.
+
+    Supports `{{ key }}` substitution and flat `{{#if key}}...{{/if}}` blocks
+    (a falsy context value drops the block). The build ships one package per
+    watch family, so the page only lists what the current .zab actually has.
+    """
     with open(template_path, "r", encoding="utf-8") as f:
         html = f.read()
     for key, val in context.items():
+        truthy = str(val) not in ("", "0", "False", "None")
+        block = re.compile(
+            r"\{\{#if " + re.escape(key) + r"\}\}(.*?)\{\{/if\}\}", re.S
+        )
+        html = block.sub(lambda m: m.group(1) if truthy else "", html)
         html = html.replace(f"{{{{ {key} }}}}", str(val))
     return html.encode("utf-8")
 
@@ -338,6 +349,14 @@ def create_handler(repo_root, dist_dir, template_path):
                     "bip_direct_name": packages.get("bip", {}).get("direct_name", f"Smart_Alarm-v{ver}-BipMax_Square-direct.zip"),
                     "bip_direct_size": packages.get("bip", {}).get("direct_size_kb", "42.0"),
                 }
+                device_packages = [k for k in ("square", "round", "bip") if k in packages]
+                context["show_square"] = "1" if "square" in packages else ""
+                context["show_round"] = "1" if "round" in packages else ""
+                context["show_bip"] = "1" if "bip" in packages else ""
+                # A universal package only earns its card when there is more
+                # than one device package to unify.
+                context["show_universal"] = "1" if len(device_packages) > 1 else ""
+                context["show_legacy"] = "1" if len(device_packages) > 1 else ""
                 html_bytes = render_html_template(template_path, context)
                 self.send_headers(200, "text/html; charset=utf-8", len(html_bytes))
                 if send_body:

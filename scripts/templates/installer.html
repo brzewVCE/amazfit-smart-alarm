@@ -182,16 +182,17 @@
     </div>
 
     <div class="notice-card">
-      <strong>✨ Wersja do pobrania: v{{ app_version }}</strong>. Przy instalacji w Gadgetbridge upewnij się, że widnieje nazwa <strong>Smart Alarm {{ app_version }}</strong>. Po zainstalowaniu na zegarku w menu głównym zobaczysz <strong>⚙ Dev Menu</strong> oraz numer wersji <strong>v{{ app_version }}</strong> w stopce i na środku ekranu.
+      <strong>✨ Wersja do pobrania: v{{ app_version }}</strong>. Przy instalacji w Gadgetbridge upewnij się, że widnieje nazwa <strong>Smart Alarm {{ app_version }}</strong>. Po zainstalowaniu na zegarku w menu głównym zobaczysz <strong>Dev Menu</strong> oraz numer wersji <strong>v{{ app_version }}</strong> w stopce listy alarmów.
     </div>
 
-    <!-- Universal Package (All Watches: Square & Round) -->
+    {{#if show_universal}}
     <div class="card" style="border: 2px solid var(--primary); background: linear-gradient(180deg, #18233c 0%, #151d30 100%);">
       <div class="card-title" style="color: var(--primary);">
         <span>✨</span> <strong>Universal Installer (All Amazfit Watches)</strong>
       </div>
       <p class="card-desc">
-        <strong>One package for all watches!</strong> Automatically adapts to Active 2 Square (390×450), Active 2 Round (466×466), Bip Max, and GTR series at runtime.
+        <strong>One package for all watches!</strong> Automatically adapts to every supported
+        screen size at runtime.
       </p>
 
       <a href="/download/universal-zpk" class="btn btn-primary" download="{{ universal_zpk_name }}" style="background: var(--primary); color: #0b0f19; font-size: 15px; padding: 15px;">
@@ -202,30 +203,32 @@
         <span>📦</span> Download direct .zip ({{ universal_direct_size }} KB)
       </a>
     </div>
+    {{/if}}
 
-    <!-- Legacy / Model-specific packages -->
+    {{#if show_square}}
+    <div class="card" style="border: 2px solid var(--primary);">
+      <div class="card-title">
+        <span>📱</span> Amazfit Active 2 (Square - 390×450)
+      </div>
+      <p class="card-desc">For square / rectangular models (e.g. Active 2 Square / NFC).</p>
+
+      <a href="/download/square-zpk" class="btn btn-primary" download="{{ square_zpk_name }}">
+        <span>⬇️</span> Download .zpk ({{ square_zpk_size }} KB)
+      </a>
+
+      <a href="/download/square-zip" class="btn btn-secondary" download="{{ square_direct_name }}">
+        <span>📦</span> Download direct .zip ({{ square_direct_size }} KB)
+      </a>
+    </div>
+    {{/if}}
+
+    {{#if show_legacy}}
     <details style="margin-bottom: 20px;">
       <summary style="cursor: pointer; color: var(--text-muted); font-size: 13px; margin-bottom: 14px; text-align: center;">
         ⚙️ Legacy model-specific packages (Optional)
       </summary>
 
-      <!-- Active 2 Square -->
-      <div class="card">
-        <div class="card-title">
-          <span>📱</span> Amazfit Active 2 (Square - 390×450)
-        </div>
-        <p class="card-desc">For square / rectangular models (e.g. Active 2 Square / NFC).</p>
-
-        <a href="/download/square-zpk" class="btn btn-primary" download="{{ square_zpk_name }}">
-          <span>⬇️</span> Download .zpk ({{ square_zpk_size }} KB)
-        </a>
-
-        <a href="/download/square-zip" class="btn btn-secondary" download="{{ square_direct_name }}">
-          <span>📦</span> Download direct .zip ({{ square_direct_size }} KB)
-        </a>
-      </div>
-
-      <!-- Active 2 Round -->
+      {{#if show_round}}
       <div class="card">
         <div class="card-title">
           <span>⌚</span> Amazfit Active 2 (Round - 466×466)
@@ -240,8 +243,9 @@
           <span>📦</span> Download direct .zip ({{ round_direct_size }} KB)
         </a>
       </div>
+      {{/if}}
 
-      <!-- Bip Max Square -->
+      {{#if show_bip}}
       <div class="card">
         <div class="card-title">
           <span>📱</span> Amazfit Bip Max (Square - 432×514)
@@ -256,7 +260,9 @@
           <span>📦</span> Download direct .zip ({{ bip_direct_size }} KB)
         </a>
       </div>
+      {{/if}}
     </details>
+    {{/if}}
 
     <div class="card">
       <div class="steps-title">
