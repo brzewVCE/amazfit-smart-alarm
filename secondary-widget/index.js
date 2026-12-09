@@ -35,6 +35,47 @@ const PILL_HEIGHT = 32
 const PILL_X = CARD_X + CARD_WIDTH - PILL_WIDTH - 16
 const KNOB_SIZE = 24
 
+const TAP_SLOP_PX = 16
+
+/**
+ * Attaches a tap handler to a non-BUTTON widget (e.g. TEXT) that cancels itself
+ * whenever the touch moves horizontally or vertically (carousel swipe).
+ */
+function attachSwipeSafeTap(targetWidget, onTap) {
+  let downX = 0
+  let downY = 0
+  let tracking = false
+  try {
+    targetWidget.addEventListener(event.CLICK_DOWN, (info) => {
+      tracking = true
+      downX = info && typeof info.x === 'number' ? info.x : 0
+      downY = info && typeof info.y === 'number' ? info.y : 0
+    })
+    targetWidget.addEventListener(event.MOVE, (info) => {
+      if (!tracking) return
+      if (!info || typeof info.x !== 'number') {
+        tracking = false
+        return
+      }
+      if (Math.abs(info.x - downX) > TAP_SLOP_PX || Math.abs(info.y - downY) > TAP_SLOP_PX) {
+        tracking = false
+      }
+    })
+    targetWidget.addEventListener(event.CLICK_UP, (info) => {
+      if (!tracking) return
+      tracking = false
+      if (
+        info &&
+        typeof info.x === 'number' &&
+        (Math.abs(info.x - downX) > TAP_SLOP_PX || Math.abs(info.y - downY) > TAP_SLOP_PX)
+      ) {
+        return
+      }
+      onTap()
+    })
+  } catch (listenerError) {}
+}
+
 /** Enabled alarms ordered by when they will actually fire, then the rest by clock time. */
 function orderRows(alarmList, now) {
   const enabled = []
@@ -251,12 +292,9 @@ SecondaryWidget({
           align_h: align.LEFT,
           align_v: align.CENTER_V,
           text_style: text_style.NONE,
-          click_func: openEdit,
         })
       )
-      try {
-        timeWidget.addEventListener(event.CLICK_UP, openEdit)
-      } catch (listenerError) {}
+      attachSwipeSafeTap(timeWidget, openEdit)
 
       const subtitle = alarm.smart
         ? `${daysSummary(alarm.days)} · Smart`
@@ -273,12 +311,9 @@ SecondaryWidget({
           align_h: align.LEFT,
           align_v: align.CENTER_V,
           text_style: text_style.NONE,
-          click_func: openEdit,
         })
       )
-      try {
-        subtitleWidget.addEventListener(event.CLICK_UP, openEdit)
-      } catch (listenerError) {}
+      attachSwipeSafeTap(subtitleWidget, openEdit)
 
       const pillY = currentY + Math.floor((height - PILL_HEIGHT) / 2)
       this.track(
