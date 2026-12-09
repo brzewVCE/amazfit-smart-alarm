@@ -157,8 +157,12 @@ swipe left from the watchface.
 
 - Header `NEXT ALARM` with a countdown (`21h 6m`, `48m`, `<1m`, `now`), never blank.
 - `+ New alarm` row opens a fresh alarm editor.
-- Up to 3 rows `HH:MM · days`; enabled rows first ordered by next fire time, then
-  disabled rows by clock time; overflow shows `+N more` and opens the list.
+- Up to 4 rows `HH:MM · days`; enabled rows are larger (70px, 24px text) and
+  come first ordered by next fire time, then disabled rows compact (42px, 19px
+  text) by clock time; overflow shows `+N more` and opens the list.
+- Edit an alarm in the app (change its time and toggle it), return to the
+  widget: the new time and enabled state appear immediately. The widget must
+  never show the pre-edit time or restore it when its pill is tapped.
 - Tapping a row opens that alarm; tapping its pill toggles it on the spot and the
   countdown follows immediately (`No active alarm` when everything is off).
 - Tapping the countdown opens the alarm list.

@@ -12,6 +12,4 @@ selenium-debug.log
 *.suo
 *.ntvs*
 *.njsproj
-*.sln__pycache__/
-docs/inspo/
-scripts/assets
+*.sln

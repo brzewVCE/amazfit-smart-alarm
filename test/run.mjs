@@ -511,10 +511,11 @@ console.log('\n6. page/ring.page.js: smart-wake check with no signal re-arms sil
 
 console.log('\n7. page/ring.page.js: smart-wake check WITH a heart-rate rise wakes early')
 {
-  const { getAlarms } = await import('../alarm/repository.js')
+  const { getAlarms, upsertAlarm } = await import('../alarm/repository.js')
   const alarm = getAlarms()[0]
   const originalCaptcha = alarm.captcha
   alarm.captcha = { type: 'none' } // no challenge: the ring screen keeps its Snooze button
+  upsertAlarm(alarm)
   sensorMock.__mock.heartRate = { last: 78, resting: 60 } // +18 bpm -> above SMART_HR_DELTA
 
   uiMock.__mock.reset()
@@ -534,14 +535,17 @@ console.log('\n7. page/ring.page.js: smart-wake check WITH a heart-rate rise wak
   byText('Snooze 10m')._opts.click_func()
   ok(sensorMock.__mock.vibrations.some((v) => v.action === 'stop'), 'Snooze stops the vibration motor')
   ok(calledSafeExit(), 'Snooze exits the mini-program')
-  alarm.captcha = originalCaptcha
+  const restored = getAlarms()[0]
+  restored.captcha = originalCaptcha
+  upsertAlarm(restored)
 }
 
 console.log('\n7c. page/ring.page.js: snooze disabled (OFF) renders no snooze buttons')
 {
-  const { getAlarms } = await import('../alarm/repository.js')
+  const { getAlarms, upsertAlarm } = await import('../alarm/repository.js')
   const alarm = getAlarms()[0]
   alarm.snooze = false
+  upsertAlarm(alarm)
 
   uiMock.__mock.reset()
   routerMock.__mock.reset()
@@ -1522,11 +1526,18 @@ console.log('\n23. secondary-widget/index.js: countdown, ordering, quick toggle'
   ok(String(rowButtons[0]._opts.text).startsWith(`${String(nearHour).padStart(2, '0')}:05`), 'enabled alarms come first, soonest first')
   ok(String(rowButtons[1]._opts.text).startsWith(`${String(farHour).padStart(2, '0')}:05`), 'second enabled alarm follows in countdown order')
   ok(String(rowButtons[2]._opts.text).startsWith(String(offAlarm.hour).padStart(2, '0') + ':30'), 'disabled alarms follow, ordered by clock time')
+  ok(rowButtons[0]._opts.h > rowButtons[2]._opts.h, 'enabled alarm rows are taller than disabled rows')
+  ok(rowButtons[0]._opts.text_size > rowButtons[2]._opts.text_size, 'enabled alarm rows use larger text than disabled rows')
 
   ok(widgetButtons.some((w) => /^\+1 more$/.test(String(w._opts.text))), 'hidden alarms are summarised as +N more')
   ok(widgetButtons.some((w) => /^\+ New alarm$/.test(String(w._opts.text))), 'widget offers an add-alarm row')
   const countdownButton = widgetButtons.find((w) => /^(\d+h \d+m|\d+m|<1m|now)$/.test(String(w._opts.text)))
   ok(countdownButton !== undefined, 'widget renders a countdown to the next enabled alarm')
+  const fitsPanel = () =>
+    uiMock.__mock.created.every(
+      (w) => (Number(w._opts.y) || 0) + (Number(w._opts.h) || 0) <= 450
+    )
+  ok(fitsPanel(), 'widget content and overflow row fit the 450px panel')
 
   // Row tap opens the editor for that alarm.
   routerMock.__mock.reset()
@@ -1553,6 +1564,27 @@ console.log('\n23. secondary-widget/index.js: countdown, ordering, quick toggle'
   const reloaded = loadAlarms().find((a) => a.id === nearAlarm.id)
   ok(reloaded.enabled === false, 'tapping the pill disables the alarm and persists it')
   ok(alarmMock.__mock.active.size < liveTimersBefore, 'disabling from the widget cancels the native timer')
+
+  // Five enabled alarms: three large rows plus "+2 more", still inside 450px.
+  const fiveEnabled = [0, 1, 2, 3, 4].map((index) => ({
+    ...createDraftAlarm(),
+    id: 20 + index,
+    hour: (now.getHours() + 1 + index) % 24,
+    minute: 5,
+    days: 0b1111111,
+    enabled: true,
+  }))
+  saveAlarms(fiveEnabled)
+  alarmWidget.build()
+  const fiveEnabledRows = uiMock.__mock.created.filter(
+    (w) => w._type === 'WIDGET_BUTTON' && /^\d\d:\d\d · /.test(String(w._opts.text))
+  )
+  ok(fiveEnabledRows.length === 3, 'three large enabled rows fit before overflow')
+  ok(
+    uiMock.__mock.created.some((w) => String(w._opts.text) === '+2 more'),
+    'five enabled alarms overflow as +2 more'
+  )
+  ok(fitsPanel(), 'widget content with five enabled alarms fits the 450px panel')
 
   // With every alarm off the header states it instead of a countdown.
   saveAlarms([offAlarm])
@@ -1583,6 +1615,46 @@ console.log('\n24. secondary-widget/index.js: device-safe imports only')
     'widget imports leaf modules, never the alarm/ui barrels'
   )
   ok(importSources.includes('@zos/ui') && importSources.includes('@zos/router'), 'widget imports the UI and router APIs directly')
+}
+
+
+console.log('\n25. alarm/repository.js: widget bundle sees fresh alarms')
+{
+  resetAllMocks()
+  const { createDraftAlarm } = await import('../alarm/model.js')
+  const repository = await import('../alarm/repository.js')
+  // A separate import specifier produces a second module instance, the way the
+  // widget gets its own bundled copy of the repository with its own storage.
+  const widgetRepository = await import('../alarm/repository.js?widget-bundle=1')
+
+  const sevenOclock = { ...createDraftAlarm(), id: 601, hour: 7, minute: 0, days: 0, enabled: true }
+  const otherAlarm = { ...createDraftAlarm(), id: 602, hour: 6, minute: 30, days: 0, enabled: false }
+  repository.saveAlarms([sevenOclock, otherAlarm])
+
+  // The app edits both alarms while the widget bundle is already loaded.
+  repository.saveAlarms([
+    { ...sevenOclock, hour: 8, minute: 20 },
+    { ...otherAlarm, hour: 9, minute: 45 },
+  ])
+
+  const seenByWidget = widgetRepository.getAlarms()
+  const widgetAlarm = seenByWidget.find((alarm) => alarm.id === 601)
+  ok(
+    widgetAlarm !== undefined && widgetAlarm.hour === 8 && widgetAlarm.minute === 20,
+    'widget reads the alarm time edited after its bundle loaded'
+  )
+
+  widgetAlarm.enabled = false
+  widgetRepository.upsertAlarm(widgetAlarm)
+
+  const afterWidgetWrite = repository.getAlarms()
+  const tappedAlarm = afterWidgetWrite.find((alarm) => alarm.id === 601)
+  const untouchedAlarm = afterWidgetWrite.find((alarm) => alarm.id === 602)
+  ok(tappedAlarm !== undefined && tappedAlarm.enabled === false, 'widget write applies to the tapped alarm')
+  ok(
+    untouchedAlarm !== undefined && untouchedAlarm.hour === 9 && untouchedAlarm.minute === 45,
+    'widget write does not restore other alarms from its old snapshot'
+  )
 }
 
 

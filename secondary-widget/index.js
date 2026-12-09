@@ -3,7 +3,7 @@ import { push } from '@zos/router'
 import { px } from '@zos/utils'
 // Leaf imports only: the `../alarm` and `../ui` barrels pull in @zos/sensor and
 // @zos/settings, which a widget context does not necessarily provide.
-import { getAlarms, upsertAlarm } from '../alarm/repository'
+import { getAlarms, getAlarmById, upsertAlarm } from '../alarm/repository'
 import {
   getNextAlarm,
   computeNextTimestamp,
@@ -15,12 +15,14 @@ import { WidgetTracker } from '../ui/tracker'
 import { formatTime, formatCountdown, daysSummary } from '../ui/formatters'
 
 // Widgets may only react to clicks (no scroll, no swipe, no gestures), so this
-// is a compact, static mirror of the alarm list: a countdown, three rows and an
+// is a compact, static mirror of the alarm list: a countdown, alarm rows and an
 // add row. Tapping a row edits it, tapping its pill toggles it.
-const ROW_LIMIT = 3
-const ROW_HEIGHT = 58
 const ROW_GAP = 8
 const LIST_TOP = 176
+const LIST_BOTTOM = 416
+const ROW_HEIGHT_ENABLED = 70
+const ROW_HEIGHT_DISABLED = 42
+const HIDDEN_ROW_HEIGHT = 24
 const ROW_WIDTH = 310
 const PILL_WIDTH = 40
 const PILL_HEIGHT = 22
@@ -29,6 +31,10 @@ const COUNTDOWN_TOP = 36
 const COUNTDOWN_HEIGHT = 64
 const SEPARATOR_TOP = COUNTDOWN_TOP + COUNTDOWN_HEIGHT + 10
 const ADD_ROW_TOP = SEPARATOR_TOP + 14
+
+function rowHeight(alarm) {
+  return alarm.enabled ? ROW_HEIGHT_ENABLED : ROW_HEIGHT_DISABLED
+}
 
 /** Enabled alarms ordered by when they will actually fire, then the rest by clock time. */
 function orderRows(alarmList, now) {
@@ -111,13 +117,20 @@ SecondaryWidget({
   },
 
   toggleAlarm(alarm) {
-    const nextEnabled = !alarm.enabled
-    alarm.enabled = nextEnabled
+    // The widget can sit paused while the app edits the same alarm, so toggle
+    // the current stored copy rather than the snapshot this row was drawn from.
+    const current = getAlarmById(alarm.id)
+    if (!current) {
+      this.renderSafely()
+      return
+    }
+    const nextEnabled = !current.enabled
+    current.enabled = nextEnabled
     if (nextEnabled) {
-      scheduleAlarm(alarm)
+      scheduleAlarm(current)
     } else {
-      cancelNative(alarm)
-      upsertAlarm(alarm)
+      cancelNative(current)
+      upsertAlarm(current)
     }
     this.renderSafely()
   },
@@ -127,8 +140,18 @@ SecondaryWidget({
     const now = new Date()
     const alarmList = getAlarms()
     const rows = orderRows(alarmList, now)
-    const visibleRows = rows.slice(0, ROW_LIMIT)
     const nextAlarm = getNextAlarm(alarmList, now)
+
+    // Enabled alarms get taller, brighter cards; disabled ones stay compact so
+    // more alarms fit without scrolling.
+    const visibleRows = []
+    let rowY = LIST_TOP
+    for (let i = 0; i < rows.length; i++) {
+      const height = rowHeight(rows[i].alarm)
+      if (rowY + height > LIST_BOTTOM) break
+      visibleRows.push({ alarm: rows[i].alarm, y: rowY, height })
+      rowY += height + ROW_GAP
+    }
 
     this.track(
       createWidget(widget.TEXT, {
@@ -197,9 +220,10 @@ SecondaryWidget({
       })
     )
 
-    visibleRows.forEach((row, rowIndex) => {
+    visibleRows.forEach((row) => {
       const alarm = row.alarm
-      const rowY = LIST_TOP + rowIndex * (ROW_HEIGHT + ROW_GAP)
+      const rowY = row.y
+      const height = row.height
       const isEnabled = Boolean(alarm.enabled)
 
       this.track(
@@ -207,18 +231,18 @@ SecondaryWidget({
           x: px(16),
           y: px(rowY),
           w: px(ROW_WIDTH),
-          h: px(ROW_HEIGHT),
-          radius: px(16),
-          normal_color: isEnabled ? 0x24242a : 0x141418,
-          press_color: 0x32323a,
+          h: px(height),
+          radius: px(isEnabled ? 20 : 14),
+          normal_color: isEnabled ? 0x2c2c34 : 0x141418,
+          press_color: isEnabled ? 0x3a3a44 : 0x32323a,
           text: `${formatTime(alarm.hour, alarm.minute)} · ${daysSummary(alarm.days)}`,
-          text_size: px(22),
+          text_size: px(isEnabled ? 24 : 19),
           color: isEnabled ? COLOR.text : COLOR.textDim,
           click_func: () => push({ url: 'page/edit.page', params: `id=${alarm.id}` }),
         })
       )
 
-      const pillY = rowY + Math.floor((ROW_HEIGHT - PILL_HEIGHT) / 2)
+      const pillY = rowY + Math.floor((height - PILL_HEIGHT) / 2)
       this.track(
         createWidget(widget.BUTTON, {
           x: px(PILL_X),
@@ -251,17 +275,19 @@ SecondaryWidget({
 
     const hiddenCount = rows.length - visibleRows.length
     if (hiddenCount > 0) {
+      const lastRow = visibleRows[visibleRows.length - 1]
+      const hiddenY = lastRow ? lastRow.y + lastRow.height + ROW_GAP : LIST_TOP
       this.track(
         createWidget(widget.BUTTON, {
           x: px(16),
-          y: px(LIST_TOP + visibleRows.length * (ROW_HEIGHT + ROW_GAP) + 8),
+          y: px(hiddenY),
           w: px(358),
-          h: px(36),
-          radius: px(18),
+          h: px(HIDDEN_ROW_HEIGHT),
+          radius: px(HIDDEN_ROW_HEIGHT / 2),
           normal_color: COLOR.background,
           press_color: COLOR.surface,
           text: `+${hiddenCount} more`,
-          text_size: px(18),
+          text_size: px(16),
           color: COLOR.textDim,
           click_func: () => push({ url: 'page/index.page' }),
         })

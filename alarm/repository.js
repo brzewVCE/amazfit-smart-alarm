@@ -2,14 +2,30 @@ import { LocalStorage } from '@zos/storage'
 import { STORAGE_KEY_ALARMS, STORAGE_KEY_NEXT_ID } from './constants'
 import { normalizeAlarm } from './model'
 
-const storage = new LocalStorage('smart_alarm_repo')
+const STORAGE_PATH = 'smart_alarm_repo'
+
+/**
+ * Opens a fresh LocalStorage handle for one repository operation.
+ *
+ * A LocalStorage instance keeps the whole file in memory for its lifetime. The
+ * widget is built as a separate JS bundle, so a module-level handle captured
+ * whichever alarms existed when that bundle first ran. It then served that
+ * snapshot forever and wrote it back over alarms edited in the app. Opening a
+ * handle per operation makes every read hit the current file and every write
+ * start from the current file instead of an old snapshot.
+ *
+ * @returns {LocalStorage}
+ */
+function openStorage() {
+  return new LocalStorage(STORAGE_PATH)
+}
 
 /**
  * Retrieves all stored alarms, normalizing any legacy records.
  * @returns {import('./model').Alarm[]}
  */
 export function getAlarms() {
-  const list = storage.getItem(STORAGE_KEY_ALARMS, [])
+  const list = openStorage().getItem(STORAGE_KEY_ALARMS, [])
   return list.map(normalizeAlarm)
 }
 
@@ -18,7 +34,7 @@ export function getAlarms() {
  * @param {import('./model').Alarm[]} alarms
  */
 export function saveAlarms(alarms) {
-  storage.setItem(STORAGE_KEY_ALARMS, alarms)
+  openStorage().setItem(STORAGE_KEY_ALARMS, alarms)
 }
 
 /**
@@ -64,7 +80,8 @@ export function removeAlarm(id) {
  * @returns {number}
  */
 export function nextAlarmId() {
-  const id = storage.getItem(STORAGE_KEY_NEXT_ID, 1)
+  const storage = openStorage()
+  const id = Number(storage.getItem(STORAGE_KEY_NEXT_ID, 1)) || 1
   storage.setItem(STORAGE_KEY_NEXT_ID, id + 1)
   return id
 }
