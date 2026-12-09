@@ -199,10 +199,8 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   ok(editPage.state.mode === 'settings', 'OK on digit pad returns to settings screen')
   ok(editPage.state.alarm.hour === 7 && editPage.state.alarm.minute === 30, 'digit pad selection updates alarm hour and minute')
   // Open Wake Mode menu from the settings screen
-  const wakeBtn = uiMock.__mock.created.find(
-    (w) => typeof w._opts.text === 'string' && w._opts.text.startsWith('Wake Mode:')
-  )
-  ok(wakeBtn !== undefined, 'Wake Mode button is rendered on settings screen')
+  const wakeBtn = byText('Wake Mode')
+  ok(wakeBtn !== undefined, 'Wake Mode setting card is rendered on settings screen')
   wakeBtn._opts.click_func()
   ok(editPage.state.mode === 'smart', 'tapping Wake Mode opens Wake Mode menu')
   ok(!uiMock.__mock.created.some((w) => w._opts.text === 'Wake Mode'), 'Wake Mode section title is removed')
@@ -218,10 +216,8 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   ok(editPage.state.mode === 'settings', 'Done returns to settings screen')
 
   // Open Snooze menu from the settings screen
-  const snoozeBtn = uiMock.__mock.created.find(
-    (w) => typeof w._opts.text === 'string' && w._opts.text.startsWith('Snooze:')
-  )
-  ok(snoozeBtn !== undefined, 'Snooze button is rendered on settings screen')
+  const snoozeBtn = byText('Snooze')
+  ok(snoozeBtn !== undefined, 'Snooze setting card is rendered on settings screen')
   snoozeBtn._opts.click_func()
   ok(editPage.state.mode === 'snooze', 'tapping Snooze opens Snooze menu')
   ok(!uiMock.__mock.created.some((w) => w._opts.text === 'Snooze'), 'Snooze section title is removed')
@@ -251,18 +247,39 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   byText('Done')._opts.click_func()
   ok(editPage.state.mode === 'settings', 'Done returns to settings screen')
 
-  // Open CAPTCHA menu from the settings screen
-  const captchaBtn = uiMock.__mock.created.find(
-    (w) => typeof w._opts.text === 'string' && w._opts.text.startsWith('CAPTCHA:')
+  // Open Vibration menu from the settings screen
+  const vibrationBtn = byText('Vibration')
+  ok(vibrationBtn !== undefined, 'Vibration setting card is rendered on settings screen')
+  vibrationBtn._opts.click_func()
+  ok(editPage.state.mode === 'vibration', 'tapping Vibration opens Vibration preset menu')
+  ok(byText('Default') !== undefined && byText('Gentle') !== undefined, 'Default and Gentle vibration presets are rendered')
+  sensorMock.__mock.reset()
+  byText('Gentle')._opts.click_func()
+  ok(editPage.state.alarm.vibration === 'gentle', 'selecting Gentle updates alarm vibration preset')
+  ok(
+    sensorMock.__mock.vibrations.some((v) => v.mode === sensorMock.VIBRATOR_SCENE_SHORT_LIGHT && v.action === 'start'),
+    'selecting Gentle triggers a light preview vibration pulse'
   )
-  ok(captchaBtn !== undefined, 'CAPTCHA settings button is rendered on settings screen')
+  byText('Default')._opts.click_func()
+  ok(editPage.state.alarm.vibration === 'default', 'selecting Default restores default vibration preset')
+  byText('Done')._opts.click_func()
+  ok(editPage.state.mode === 'settings', 'Done returns to settings screen from Vibration menu')
+
+  // Open CAPTCHA menu from the settings screen (card list + detail sub-screen)
+  const captchaBtn = byText('CAPTCHA')
+  ok(captchaBtn !== undefined, 'CAPTCHA setting card is rendered on settings screen')
   captchaBtn._opts.click_func()
-  ok(editPage.state.mode === 'captcha', 'tapping CAPTCHA button opens CAPTCHA menu')
+  ok(editPage.state.mode === 'captcha', 'tapping CAPTCHA opens CAPTCHA card list')
   ok(!uiMock.__mock.created.some((w) => w._opts.text === 'CAPTCHA Menu'), 'CAPTCHA Menu section title is removed')
   ok(!uiMock.__mock.created.some((w) => w._opts.text === 'None'), 'redundant None button is removed')
-  ok(byText('Zombie Walk') !== undefined && byText('Jumping Jacks') !== undefined, 'Zombie Walk and Jumping Jacks challenges are rendered')
-  ok(byText('^') !== undefined && byText('v') !== undefined, '^ and v arrow buttons are rendered')
-  ok(byText('30 steps') !== undefined, 'default 30 steps is displayed')
+  ok(byText('Zombie Walk') !== undefined && byText('Jumping Jacks') !== undefined, 'Zombie Walk and Jumping Jacks challenge cards are rendered')
+  ok(byText('30 steps · 3:00') !== undefined, 'Zombie Walk card displays compact summary')
+  ok(byText('Swap order') === undefined, 'Swap order card is hidden when fewer than 2 challenges are active')
+
+  // Open Zombie Walk detail sub-screen
+  byText('Zombie Walk')._opts.click_func()
+  ok(editPage.state.mode === 'captcha-detail', 'tapping a challenge card opens its detail sub-screen')
+  ok(byText('30 steps') !== undefined, 'default 30 steps is displayed in detail screen')
   ok(byText('+5') !== undefined && byText('-5') !== undefined, '+5 and -5 step buttons are rendered')
 
   // Test +5 / -5 step increment buttons
@@ -278,9 +295,11 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   byText('-30s')._opts.click_func()
   ok(editPage.state.alarm.captcha.timeoutSec === 180, '-30s decreases timeout back to 180s (3 min)')
 
-  // Tap Done to return to settings
+  // Tap Done to return from detail -> CAPTCHA list -> settings
   byText('Done')._opts.click_func()
-  ok(editPage.state.mode === 'settings', 'Done navigates back to settings')
+  ok(editPage.state.mode === 'captcha', 'Done in detail screen returns to CAPTCHA list')
+  byText('Done')._opts.click_func()
+  ok(editPage.state.mode === 'settings', 'Done in CAPTCHA list navigates back to settings')
 
   // Pick Monday, Wednesday, Friday (bit0, bit2, bit4 = 0b0010101 = 21)
   const days = dayButtons()
@@ -1521,13 +1540,17 @@ console.log('\n23. secondary-widget/index.js: countdown, ordering, quick toggle'
   alarmWidget.build()
 
   const widgetButtons = uiMock.__mock.created.filter((w) => w._type === 'WIDGET_BUTTON')
-  const rowButtons = widgetButtons.filter((w) => /^\d\d:\d\d · /.test(String(w._opts.text)))
-  ok(rowButtons.length === 3, 'widget shows at most three alarm rows')
-  ok(String(rowButtons[0]._opts.text).startsWith(`${String(nearHour).padStart(2, '0')}:05`), 'enabled alarms come first, soonest first')
-  ok(String(rowButtons[1]._opts.text).startsWith(`${String(farHour).padStart(2, '0')}:05`), 'second enabled alarm follows in countdown order')
-  ok(String(rowButtons[2]._opts.text).startsWith(String(offAlarm.hour).padStart(2, '0') + ':30'), 'disabled alarms follow, ordered by clock time')
-  ok(rowButtons[0]._opts.h > rowButtons[2]._opts.h, 'enabled alarm rows are taller than disabled rows')
-  ok(rowButtons[0]._opts.text_size > rowButtons[2]._opts.text_size, 'enabled alarm rows use larger text than disabled rows')
+  const rowCards = widgetButtons.filter((w) => w._opts.text === '' && w._opts.w === 358 && w._opts.h === 80)
+  const rowTimeTexts = uiMock.__mock.created.filter(
+    (w) => w._type === 'WIDGET_TEXT' && /^\d\d:\d\d$/.test(String(w._opts.text))
+  )
+  ok(rowCards.length === 3, 'widget shows at most three uniform large alarm cards')
+  ok(rowTimeTexts.length === 3, 'widget renders large time text on each alarm card')
+  ok(String(rowTimeTexts[0]._opts.text) === `${String(nearHour).padStart(2, '0')}:05`, 'enabled alarms come first, soonest first')
+  ok(String(rowTimeTexts[1]._opts.text) === `${String(farHour).padStart(2, '0')}:05`, 'second enabled alarm follows in countdown order')
+  ok(String(rowTimeTexts[2]._opts.text) === String(offAlarm.hour).padStart(2, '0') + ':30', 'disabled alarms follow, ordered by clock time')
+  ok(rowCards[0]._opts.h === rowCards[2]._opts.h && rowCards[2]._opts.h === 80, 'disabled alarm cards keep the same large height as enabled cards')
+  ok(rowTimeTexts[0]._opts.text_size === rowTimeTexts[2]._opts.text_size && rowTimeTexts[2]._opts.text_size === 36, 'disabled alarm cards keep the same large time font size as enabled cards')
 
   ok(widgetButtons.some((w) => /^\+1 more$/.test(String(w._opts.text))), 'hidden alarms are summarised as +N more')
   ok(widgetButtons.some((w) => /^\+ New alarm$/.test(String(w._opts.text))), 'widget offers an add-alarm row')
@@ -1541,7 +1564,7 @@ console.log('\n23. secondary-widget/index.js: countdown, ordering, quick toggle'
 
   // Row tap opens the editor for that alarm.
   routerMock.__mock.reset()
-  rowButtons[0]._opts.click_func()
+  rowCards[0]._opts.click_func()
   ok(
     routerMock.__mock.calls.some(
       (c) => c.fn === 'push' && c.opts?.url === 'page/edit.page' && c.opts?.params === `id=${nearAlarm.id}`
@@ -1557,9 +1580,9 @@ console.log('\n23. secondary-widget/index.js: countdown, ordering, quick toggle'
   ok(liveTimersBefore > 0, 'sanity: the enabled alarm holds a native timer')
   alarmWidget.build()
   const toggleButtons = uiMock.__mock.created.filter(
-    (w) => w._type === 'WIDGET_BUTTON' && w._opts.text === '' && w._opts.w === 40
+    (w) => w._type === 'WIDGET_BUTTON' && w._opts.text === '' && w._opts.w === 56
   )
-  ok(toggleButtons.length === 3, 'each row has a clickable toggle pill')
+  ok(toggleButtons.length === 3, 'each row has a clickable integrated toggle switch')
   toggleButtons[0]._opts.click_func()
   const reloaded = loadAlarms().find((a) => a.id === nearAlarm.id)
   ok(reloaded.enabled === false, 'tapping the pill disables the alarm and persists it')
@@ -1577,7 +1600,7 @@ console.log('\n23. secondary-widget/index.js: countdown, ordering, quick toggle'
   saveAlarms(fiveEnabled)
   alarmWidget.build()
   const fiveEnabledRows = uiMock.__mock.created.filter(
-    (w) => w._type === 'WIDGET_BUTTON' && /^\d\d:\d\d · /.test(String(w._opts.text))
+    (w) => w._type === 'WIDGET_BUTTON' && w._opts.text === '' && w._opts.w === 358 && w._opts.h === 80
   )
   ok(fiveEnabledRows.length === 3, 'three large enabled rows fit before overflow')
   ok(
@@ -1655,6 +1678,82 @@ console.log('\n25. alarm/repository.js: widget bundle sees fresh alarms')
     untouchedAlarm !== undefined && untouchedAlarm.hour === 9 && untouchedAlarm.minute === 45,
     'widget write does not restore other alarms from its old snapshot'
   )
+}
+
+
+console.log('\n26. Vibration presets, gentle ramp & CAPTCHA card detail/reorder')
+{
+  resetAllMocks()
+  freshRingPageState()
+
+  const { createDraftAlarm, normalizeAlarm } = await import('../alarm/model.js')
+  const { getGentleVibrationStage, resolveVibrationPreset, getVibrationPreset } = await import('../alarm/vibration.js')
+  const { upsertAlarm } = await import('../alarm/repository.js')
+
+  const draft = createDraftAlarm()
+  ok(draft.vibration === 'default', 'draft alarm defaults to default vibration preset')
+  ok(normalizeAlarm({ id: 1 }).vibration === 'default', 'normalizeAlarm backfills missing vibration to default')
+  ok(normalizeAlarm({ id: 2, vibration: 'unknown' }).vibration === 'default', 'normalizeAlarm falls back unknown vibration to default')
+  ok(normalizeAlarm({ id: 3, vibration: 'gentle' }).vibration === 'gentle', 'normalizeAlarm preserves gentle vibration preset')
+  ok(getVibrationPreset('gentle').label === 'Gentle', 'getVibrationPreset returns Gentle metadata')
+
+  // Gentle 4-stage ramp
+  const s1 = getGentleVibrationStage(0)
+  const s2 = getGentleVibrationStage(25000)
+  const s3 = getGentleVibrationStage(50000)
+  const s4 = getGentleVibrationStage(80000)
+  ok(s1.sceneKey === 'SHORT_LIGHT' && s1.intervalMs === 4000, 'gentle stage 1 (0-20s) is SHORT_LIGHT every 4s')
+  ok(s2.sceneKey === 'SHORT_LIGHT' && s2.intervalMs === 2000, 'gentle stage 2 (20-45s) is SHORT_LIGHT every 2s')
+  ok(s3.sceneKey === 'SHORT_MIDDLE' && s3.intervalMs === 1500, 'gentle stage 3 (45-75s) is SHORT_MIDDLE every 1.5s')
+  ok(s4.sceneKey === 'NOTIFICATION' && s4.intervalMs === 1500, 'gentle stage 4 (75s+) caps at NOTIFICATION every 1.5s')
+
+  ok(resolveVibrationPreset({ vibration: 'gentle' }, false) === 'gentle', 'resolveVibrationPreset keeps gentle on normal ring')
+  ok(resolveVibrationPreset({ vibration: 'gentle' }, true) === 'default', 'resolveVibrationPreset escalates to default on captcha-fail')
+
+  // ring.page.js uses SHORT_LIGHT for gentle alarms
+  const gentleAlarm = { ...createDraftAlarm(), id: 701, enabled: true, vibration: 'gentle', captcha: { type: 'none' } }
+  upsertAlarm(gentleAlarm)
+  currentApp._options.globalData.wakeParams = { id: gentleAlarm.id, mode: 'final' }
+  ringPage.onInit(null)
+  ringPage.build()
+  ok(
+    sensorMock.__mock.vibrations.some((v) => v.mode === sensorMock.VIBRATOR_SCENE_SHORT_LIGHT && v.action === 'start'),
+    'ring.page.js starts gentle alarm with VIBRATOR_SCENE_SHORT_LIGHT'
+  )
+  ringPage.onDestroy()
+
+  // ring.page.js escalates gentle alarm to VIBRATOR_SCENE_TIMER on captcha-fail
+  sensorMock.__mock.reset()
+  freshRingPageState()
+  currentApp._options.globalData.wakeParams = { id: gentleAlarm.id, mode: 'captcha-fail' }
+  ringPage.onInit(null)
+  ringPage.build()
+  ok(
+    sensorMock.__mock.vibrations.some((v) => v.mode === sensorMock.VIBRATOR_SCENE_TIMER && v.action === 'start'),
+    'ring.page.js escalates gentle alarm to VIBRATOR_SCENE_TIMER on captcha-fail'
+  )
+  ringPage.onDestroy()
+
+  // CAPTCHA hub: enabling 2nd challenge reveals Swap order card and swaps order
+  resetAllMocks()
+  editPage.onInit('id=0')
+  editPage.build()
+  byText('CAPTCHA')._opts.click_func()
+  const switches = allByType('WIDGET_SLIDE_SWITCH')
+  ok(switches.length === 2, 'CAPTCHA card list renders switches for both challenges')
+  switches[1]._opts.checked_change_func(switches[1], true)
+  const swapCard = byText('Swap order')
+  ok(swapCard !== undefined, 'Swap order card appears when 2 challenges are active')
+  ok(editPage.state.alarm.captcha.chain[0].type === 'zombie', 'zombie starts first in chain')
+  swapCard._opts.click_func()
+  ok(editPage.state.alarm.captcha.chain[0].type === 'jumping', 'tapping Swap order puts jumping first')
+
+  // GESTURE_RIGHT from captcha-detail returns to captcha list (not settings)
+  byText('Zombie Walk')._opts.click_func()
+  ok(editPage.state.mode === 'captcha-detail', 'detail view opened for Zombie Walk')
+  interactionMock.__mock.triggerGesture(interactionMock.GESTURE_RIGHT)
+  ok(editPage.state.mode === 'captcha', 'GESTURE_RIGHT from captcha-detail returns to captcha list')
+  editPage.onDestroy()
 }
 
 

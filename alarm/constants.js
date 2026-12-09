@@ -26,3 +26,11 @@ export const SNOOZE_OPTIONS = [5, 10, 15, 20, 25, 30]
 // Default snooze duration, in minutes.
 export const DEFAULT_SNOOZE_MINUTES = 10
 export const SNOOZE_MINUTES = 10
+
+// Vibration presets selectable per alarm.
+export const DEFAULT_VIBRATION_PRESET = 'default'
+export const VIBRATION_PRESETS = [
+  { id: 'default', label: 'Default', description: 'Strong continuous' },
+  { id: 'gentle', label: 'Gentle', description: 'Light, gradual ramp' },
+]
+export const VIBRATION_PRESET_IDS = VIBRATION_PRESETS.map((preset) => preset.id)

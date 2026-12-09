@@ -8,7 +8,16 @@ export {
   SNOOZE_MINUTES,
   DEFAULT_SNOOZE_MINUTES,
   SNOOZE_OPTIONS,
+  DEFAULT_VIBRATION_PRESET,
+  VIBRATION_PRESETS,
+  VIBRATION_PRESET_IDS,
 } from './constants'
+
+export {
+  getVibrationPreset,
+  resolveVibrationPreset,
+  getGentleVibrationStage,
+} from './vibration'
 
 export {
   DEFAULT_CAPTCHA_CONFIG,

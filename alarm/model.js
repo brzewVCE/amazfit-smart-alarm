@@ -15,12 +15,20 @@
  * @property {boolean} smart - light-sleep smart-wake enabled
  * @property {number} smartWindow - minutes (10, 20, 30)
  * @property {number} [snoozeMinutes] - snooze duration in minutes
+ * @property {string} [vibration] - vibration preset id ('default' | 'gentle')
  * @property {CaptchaConfig} captcha - challenge configuration
  * @property {{ final: number, check: number }} nativeIds - native @zos/alarm ids, 0 = none
  * @property {number} [targetTime] - UTC epoch seconds of scheduled ring
  */
 
-import { DEFAULT_SNOOZE_MINUTES, DEFAULT_SMART_WINDOW, SMART_WINDOWS, SNOOZE_OPTIONS } from './constants'
+import {
+  DEFAULT_SNOOZE_MINUTES,
+  DEFAULT_SMART_WINDOW,
+  SMART_WINDOWS,
+  SNOOZE_OPTIONS,
+  DEFAULT_VIBRATION_PRESET,
+  VIBRATION_PRESET_IDS,
+} from './constants'
 
 export const DEFAULT_CHALLENGE_CHAIN = [
   { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
@@ -108,6 +116,9 @@ export function normalizeAlarm(alarm) {
   if (!alarm.smartWindow || !SMART_WINDOWS.includes(alarm.smartWindow)) {
     alarm.smartWindow = DEFAULT_SMART_WINDOW
   }
+  if (!alarm.vibration || !VIBRATION_PRESET_IDS.includes(alarm.vibration)) {
+    alarm.vibration = DEFAULT_VIBRATION_PRESET
+  }
   if (typeof alarm.targetTime === 'undefined') {
     alarm.targetTime = 0
   }
@@ -130,6 +141,7 @@ export function createDraftAlarm() {
     smartWindow: 20,
     snooze: true,
     snoozeMinutes: DEFAULT_SNOOZE_MINUTES,
+    vibration: DEFAULT_VIBRATION_PRESET,
     captcha: {
       ...DEFAULT_CAPTCHA_CONFIG,
       chain: DEFAULT_CAPTCHA_CONFIG.chain.map((c) => ({ ...c })),

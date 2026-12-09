@@ -5,11 +5,10 @@ import { setScrollMode, SCROLL_MODE_FREE } from '@zos/page'
 import { getAlarms, upsertAlarm, scheduleAlarm, cancelNative, APP_VERSION } from '../alarm'
 import { COLOR, formatTime, daysSummary, WidgetTracker, isRoundScreen, getCenteredBounds, centerX, getDevice, devicePx, DESIGN_WIDTH } from '../ui'
 
-const LIST_SCALE = 2
-const ROW_GAP = 12 * LIST_SCALE
-const CARD_HEIGHT = 84 * LIST_SCALE
-const ADD_ROW_HEIGHT = 60
-const BOTTOM_SPACER_HEIGHT = 120 * LIST_SCALE
+const ROW_GAP = 12
+const CARD_HEIGHT = 104
+const ADD_ROW_HEIGHT = 56
+const BOTTOM_SPACER_HEIGHT = 140
 
 function enableFreeScroll() {
   try {
@@ -171,11 +170,8 @@ Page({
         )
         const cardX = cardBounds.x
         const cardWidth = cardBounds.w
-        const isEvenRowIndex = alarmIndex % 2 === 0
-        const alarmCardNormalColor = alarm.enabled
-          ? (isEvenRowIndex ? 0x2c2c34 : 0x222228)
-          : (isEvenRowIndex ? 0x1c1c20 : 0x141418)
-        const alarmCardPressColor = 0x3a3a44
+        const alarmCardNormalColor = alarm.enabled ? COLOR.surface : 0x141416
+        const alarmCardPressColor = COLOR.surfaceAlt
         const onCardClick = () => {
           push({ url: 'page/edit.page', params: `id=${alarm.id}` })
         }
@@ -187,7 +183,7 @@ Page({
             y: px(currentY),
             w: devicePx(cardWidth),
             h: px(CARD_HEIGHT),
-            radius: px(20 * LIST_SCALE),
+            radius: px(24),
             normal_color: alarmCardNormalColor,
             press_color: alarmCardPressColor,
             text: '',
@@ -202,12 +198,12 @@ Page({
         const alarmTimeText = formatTime(alarm.hour, alarm.minute)
         const alarmTimeWidget = this.track(
           createWidget(widget.TEXT, {
-            x: devicePx(cardX) + px(18 * LIST_SCALE),
-            y: px(currentY + 12 * LIST_SCALE),
-            w: devicePx(cardWidth) - px(130),
-            h: px(38 * LIST_SCALE),
+            x: devicePx(cardX) + px(20),
+            y: px(currentY + 12),
+            w: devicePx(cardWidth) - px(116),
+            h: px(50),
             text: alarmTimeText,
-            text_size: px(36 * LIST_SCALE),
+            text_size: px(46),
             color: alarm.enabled ? COLOR.text : COLOR.textDim,
             align_h: align.LEFT,
             align_v: align.CENTER_V,
@@ -219,18 +215,19 @@ Page({
           alarmTimeWidget.addEventListener(event.CLICK_UP, onCardClick)
         } catch (listenerError) {}
 
-        // Alarm Subtitle Display (Line 2, smaller days/smart summary)
-        const alarmSubtitleText = alarm.smart
-          ? `${daysSummary(alarm.days)} · Smart`
-          : daysSummary(alarm.days)
+        // Alarm Subtitle Display (Line 2, days + smart/gentle badges)
+        const subtitleParts = [daysSummary(alarm.days)]
+        if (alarm.smart) subtitleParts.push('Smart')
+        if (alarm.vibration === 'gentle') subtitleParts.push('Gentle')
+        const alarmSubtitleText = subtitleParts.join(' · ')
         const alarmSubtitleWidget = this.track(
           createWidget(widget.TEXT, {
-            x: devicePx(cardX) + px(18 * LIST_SCALE),
-            y: px(currentY + 50 * LIST_SCALE),
-            w: devicePx(cardWidth) - px(130),
-            h: px(24 * LIST_SCALE),
+            x: devicePx(cardX) + px(20),
+            y: px(currentY + 64),
+            w: devicePx(cardWidth) - px(116),
+            h: px(28),
             text: alarmSubtitleText,
-            text_size: px(18 * LIST_SCALE),
+            text_size: px(20),
             color: COLOR.textDim,
             align_h: align.LEFT,
             align_v: align.CENTER_V,

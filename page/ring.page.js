@@ -1,6 +1,13 @@
 import { exit, home, back } from '@zos/router'
 import { px } from '@zos/utils'
-import { Vibrator, VIBRATOR_SCENE_TIMER, VIBRATOR_SCENE_CALL } from '@zos/sensor'
+import {
+  Vibrator,
+  VIBRATOR_SCENE_TIMER,
+  VIBRATOR_SCENE_CALL,
+  VIBRATOR_SCENE_SHORT_LIGHT,
+  VIBRATOR_SCENE_SHORT_MIDDLE,
+  VIBRATOR_SCENE_NOTIFICATION,
+} from '@zos/sensor'
 import { set as setNativeAlarm } from '@zos/alarm'
 import {
   setPageBrightTime,
@@ -23,7 +30,33 @@ import {
   DEFAULT_SNOOZE_MINUTES,
   logEvent,
   getActiveChallenges,
+  resolveVibrationPreset,
+  getGentleVibrationStage,
 } from '../alarm'
+
+const GENTLE_SCENES = {
+  SHORT_LIGHT: VIBRATOR_SCENE_SHORT_LIGHT || VIBRATOR_SCENE_NOTIFICATION || VIBRATOR_SCENE_TIMER,
+  SHORT_MIDDLE: VIBRATOR_SCENE_SHORT_MIDDLE || VIBRATOR_SCENE_NOTIFICATION || VIBRATOR_SCENE_TIMER,
+  NOTIFICATION: VIBRATOR_SCENE_NOTIFICATION || VIBRATOR_SCENE_SHORT_MIDDLE || VIBRATOR_SCENE_TIMER,
+}
+
+function triggerVibratorScene(vibrator, scene) {
+  if (!vibrator) return
+  try {
+    vibrator.setMode({ mode: scene })
+  } catch (e) {
+    try {
+      vibrator.setMode(scene)
+    } catch (e2) {}
+  }
+  try {
+    vibrator.start({ mode: scene })
+  } catch (e) {
+    try {
+      vibrator.start()
+    } catch (e2) {}
+  }
+}
 import { COLOR, formatTime, WidgetTracker, getSkin } from '../ui'
 import { getCaptcha } from '../captcha'
 import { lockExit, unlockExit } from '../utils/anti-exit'
@@ -269,48 +302,47 @@ Page({
   },
 
   startVibration() {
+    this.stopVibration()
     try {
       if (!this.state.vibrator) {
         this.state.vibrator = new Vibrator()
       }
-      if (this.state.vibrator) {
-        const scene = VIBRATOR_SCENE_TIMER || VIBRATOR_SCENE_CALL
-        try {
-          this.state.vibrator.setMode({ mode: scene })
-        } catch (e) {
-          try {
-            this.state.vibrator.setMode(scene)
-          } catch (e2) {}
-        }
-        try {
-          this.state.vibrator.start({ mode: scene })
-        } catch (e) {
-          try {
-            this.state.vibrator.start()
-          } catch (e2) {}
-        }
-        logEvent('VIBRATE_START', { scene: 'TIMER' })
+      const vibrator = this.state.vibrator
+      if (!vibrator) return
 
-        // Resilient vibration pulse heartbeat:
-        // Zepp OS audio/haptic hardware may be in low-power standby during initial page init.
-        // Re-issuing start({ mode: VIBRATOR_SCENE_TIMER }) every 2s ensures the motor stays actively vibrating while ringing.
-        if (this._vibratorPulseTimer) {
-          clearInterval(this._vibratorPulseTimer)
-        }
-        this._vibratorPulseTimer = setInterval(() => {
-          if (this.state.ringing && this.state.vibrator) {
-            try {
-              this.state.vibrator.start({ mode: scene })
-            } catch (e) {
-              try {
-                this.state.vibrator.start()
-              } catch (e2) {}
-            }
-          } else {
+      const preset = resolveVibrationPreset(this.state.alarm, this.state.captchaFailed)
+
+      if (preset === 'gentle') {
+        const startedAt = Date.now()
+        const runGentleStep = () => {
+          if (!this.state.ringing || !this.state.vibrator) {
             this.stopVibration()
+            return
           }
-        }, 2000)
+          const stage = getGentleVibrationStage(Date.now() - startedAt)
+          const scene = GENTLE_SCENES[stage.sceneKey] || GENTLE_SCENES.SHORT_LIGHT
+          triggerVibratorScene(this.state.vibrator, scene)
+          this._vibratorStepTimer = setTimeout(runGentleStep, stage.intervalMs)
+        }
+        logEvent('VIBRATE_START', { preset: 'gentle', scene: 'SHORT_LIGHT' })
+        runGentleStep()
+        return
       }
+
+      const scene = VIBRATOR_SCENE_TIMER || VIBRATOR_SCENE_CALL
+      triggerVibratorScene(vibrator, scene)
+      logEvent('VIBRATE_START', { preset: 'default', scene: 'TIMER' })
+
+      // Resilient vibration pulse heartbeat:
+      // Zepp OS audio/haptic hardware may be in low-power standby during initial page init.
+      // Re-issuing start({ mode: VIBRATOR_SCENE_TIMER }) every 2s ensures the motor stays actively vibrating while ringing.
+      this._vibratorPulseTimer = setInterval(() => {
+        if (this.state.ringing && this.state.vibrator) {
+          triggerVibratorScene(this.state.vibrator, scene)
+        } else {
+          this.stopVibration()
+        }
+      }, 2000)
     } catch (e) {}
   },
 
@@ -318,6 +350,10 @@ Page({
     if (this._vibratorPulseTimer) {
       clearInterval(this._vibratorPulseTimer)
       this._vibratorPulseTimer = null
+    }
+    if (this._vibratorStepTimer) {
+      clearTimeout(this._vibratorStepTimer)
+      this._vibratorStepTimer = null
     }
     if (this.state.vibrator) {
       try {

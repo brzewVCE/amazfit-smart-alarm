@@ -34,9 +34,9 @@ export class ClassicRingSkin extends RingSkin {
     )
 
     // Status message at the top (e.g. "Wake up!")
-    const messageY = isRound ? 90 : 80
-    const messageHeight = 40
-    const messageWidth = isRound ? 320 : (deviceWidth - 32)
+    const messageY = isRound ? 76 : 64
+    const messageHeight = 52
+    const messageWidth = isRound ? 300 : (deviceWidth - 32)
     tracker.track(
       createWidget(widget.TEXT, {
         x: devicePx(centerX(messageWidth, deviceWidth)),
@@ -52,11 +52,11 @@ export class ClassicRingSkin extends RingSkin {
       })
     )
 
-    // Real-time clock display: large, anchored directly above the action buttons
-    const buttonY = isRound ? 280 : 260
+    // Real-time clock display: large, centered above the pill action buttons
+    const buttonY = isRound ? 290 : 272
     const timeTextSize = isRound ? 88 : 96
-    const timeHeight = isRound ? 100 : 110
-    const timeY = buttonY - timeHeight - 16
+    const timeHeight = isRound ? 104 : 114
+    const timeY = buttonY - timeHeight - 24
     const timeWidth = isRound ? 360 : (deviceWidth - 16)
     tracker.track(
       createWidget(widget.TEXT, {
@@ -73,63 +73,64 @@ export class ClassicRingSkin extends RingSkin {
       })
     )
 
-    const buttonHeight = 64
+    const buttonHeight = 68
+    const pillRadius = 34
 
     if (snoozeEnabled !== false) {
-      // Two action buttons side by side (Snooze and Dismiss)
+      // Two pill action buttons side by side (Snooze and Dismiss)
       const buttonGap = 12
-      const totalButtonWidth = isRound ? 340 : (deviceWidth - 32)
+      const totalButtonWidth = isRound ? 332 : (deviceWidth - 32)
       const buttonWidth = Math.floor((totalButtonWidth - buttonGap) / 2)
       const startX = centerX(totalButtonWidth, deviceWidth)
 
-      // Snooze action button (left side)
+      // Snooze action pill (left side)
       tracker.track(
         createWidget(widget.BUTTON, {
           x: devicePx(startX),
           y: px(buttonY),
           w: devicePx(buttonWidth),
           h: px(buttonHeight),
-          radius: px(20),
+          radius: px(pillRadius),
           normal_color: COLOR.surfaceAlt,
           press_color: COLOR.border,
           text: `Snooze ${snoozeMinutes}m`,
-          text_size: px(20),
+          text_size: px(22),
           color: COLOR.text,
           click_func: onSnooze,
         })
       )
 
-      // Dismiss action button (right side)
+      // Dismiss action pill (right side)
       tracker.track(
         createWidget(widget.BUTTON, {
-          x: px(startX + buttonWidth + buttonGap),
+          x: devicePx(startX + buttonWidth + buttonGap),
           y: px(buttonY),
           w: devicePx(buttonWidth),
           h: px(buttonHeight),
-          radius: px(20),
+          radius: px(pillRadius),
           normal_color: COLOR.primary,
           press_color: COLOR.primaryDim,
           text: 'Dismiss',
           text_size: px(24),
-          color: COLOR.background,
+          color: COLOR.text,
           click_func: onDismiss,
         })
       )
     } else {
-      // Dismiss action button (single, centered, prominent when snooze is disabled)
-      const dismissButtonWidth = isRound ? 300 : (deviceWidth - 48)
+      // Dismiss action pill (single, centered, prominent when snooze is disabled)
+      const dismissButtonWidth = isRound ? 292 : (deviceWidth - 48)
       tracker.track(
         createWidget(widget.BUTTON, {
           x: devicePx(centerX(dismissButtonWidth, deviceWidth)),
           y: px(buttonY),
-          w: px(dismissButtonWidth),
+          w: devicePx(dismissButtonWidth),
           h: px(buttonHeight),
-          radius: px(22),
+          radius: px(pillRadius),
           normal_color: COLOR.primary,
           press_color: COLOR.primaryDim,
           text: 'Dismiss',
-          text_size: px(26),
-          color: COLOR.background,
+          text_size: px(28),
+          color: COLOR.text,
           click_func: onDismiss,
         })
       )
