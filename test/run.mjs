@@ -268,13 +268,18 @@ console.log('\n3. page/edit.page.js: create a new alarm end to end')
   // Open CAPTCHA menu from the settings screen (card list + detail sub-screen)
   const captchaBtn = byText('CAPTCHA')
   ok(captchaBtn !== undefined, 'CAPTCHA setting card is rendered on settings screen')
+  ok(byText('None') !== undefined, 'new alarm defaults to CAPTCHA: None')
   captchaBtn._opts.click_func()
   ok(editPage.state.mode === 'captcha', 'tapping CAPTCHA opens CAPTCHA card list')
   ok(!uiMock.__mock.created.some((w) => w._opts.text === 'CAPTCHA Menu'), 'CAPTCHA Menu section title is removed')
   ok(!uiMock.__mock.created.some((w) => w._opts.text === 'None'), 'redundant None button is removed')
   ok(byText('Zombie Walk') !== undefined && byText('Jumping Jacks') !== undefined, 'Zombie Walk and Jumping Jacks challenge cards are rendered')
-  ok(byText('30 steps · 3:00') !== undefined, 'Zombie Walk card displays compact summary')
   ok(byText('Swap order') === undefined, 'Swap order card is hidden when fewer than 2 challenges are active')
+
+  // Enable Zombie Walk on the CAPTCHA card list
+  const zombieSwitch = allByType('WIDGET_SLIDE_SWITCH')[0]
+  zombieSwitch._opts.checked_change_func(zombieSwitch, true)
+  ok(byText('30 steps · 3:00') !== undefined, 'Zombie Walk card displays compact summary when enabled')
 
   // Open Zombie Walk detail sub-screen
   byText('Zombie Walk')._opts.click_func()
@@ -1415,10 +1420,13 @@ console.log('\n22. Krok 16: CAPTCHA Hub & Multi-Challenge Chain Integration')
   const draft = createDraftAlarm()
   ok(Array.isArray(draft.captcha.chain), 'draft alarm includes captcha chain array')
   ok(draft.captcha.chain.length === 2, 'default chain contains 2 challenges (zombie, jumping)')
-  ok(draft.captcha.chain[0].type === 'zombie' && draft.captcha.chain[0].enabled === true, 'zombie is first and enabled')
-  ok(draft.captcha.chain[1].type === 'jumping' && draft.captcha.chain[1].enabled === false, 'jumping is second and disabled')
+  ok(draft.captcha.type === 'none', 'new draft alarm defaults to CAPTCHA disabled (type none)')
+  ok(draft.captcha.chain[0].type === 'zombie' && draft.captcha.chain[0].enabled === false, 'zombie is first and disabled by default')
+  ok(draft.captcha.chain[1].type === 'jumping' && draft.captcha.chain[1].enabled === false, 'jumping is second and disabled by default')
 
-  // Enable jumping too: chain now has 2 active challenges
+  // Enable both challenges: chain now has 2 active challenges
+  draft.captcha.type = 'zombie'
+  draft.captcha.chain[0].enabled = true
   draft.captcha.chain[1].enabled = true
   const activeChallenges = getActiveChallenges(draft.captcha)
   ok(activeChallenges.length === 2, 'getActiveChallenges returns both enabled challenges')
@@ -1446,7 +1454,7 @@ console.log('\n22. Krok 16: CAPTCHA Hub & Multi-Challenge Chain Integration')
   // Regression Finding 2: modifying draft chain does not mutate module DEFAULT_CAPTCHA_CONFIG
   const freshDraft = createDraftAlarm()
   ok(freshDraft.captcha.chain[0].type === 'zombie', 'fresh draft inherits clean unmutated default zombie first')
-  ok(freshDraft.captcha.chain[0].enabled === true && freshDraft.captcha.chain[1].enabled === false, 'fresh draft has clean unmutated enabled states')
+  ok(freshDraft.captcha.chain[0].enabled === false && freshDraft.captcha.chain[1].enabled === false, 'fresh draft has clean unmutated disabled states')
 
   // 22c. Ring page executes chain sequentially: jumping -> zombie -> AWAKE!
   draft.id = 991
@@ -1687,7 +1695,7 @@ console.log('\n26. Vibration presets, gentle ramp & CAPTCHA card detail/reorder'
   freshRingPageState()
 
   const { createDraftAlarm, normalizeAlarm } = await import('../alarm/model.js')
-  const { getGentleVibrationStage, resolveVibrationPreset, getVibrationPreset } = await import('../alarm/vibration.js')
+  const { getGentleVibrationStage, resolveVibrationPreset, getVibrationPreset, pickDefinedScene } = await import('../alarm/vibration.js')
   const { upsertAlarm } = await import('../alarm/repository.js')
 
   const draft = createDraftAlarm()
@@ -1696,16 +1704,20 @@ console.log('\n26. Vibration presets, gentle ramp & CAPTCHA card detail/reorder'
   ok(normalizeAlarm({ id: 2, vibration: 'unknown' }).vibration === 'default', 'normalizeAlarm falls back unknown vibration to default')
   ok(normalizeAlarm({ id: 3, vibration: 'gentle' }).vibration === 'gentle', 'normalizeAlarm preserves gentle vibration preset')
   ok(getVibrationPreset('gentle').label === 'Gentle', 'getVibrationPreset returns Gentle metadata')
+  ok(pickDefinedScene(0, 5) === 0, 'pickDefinedScene preserves numeric enum value 0')
+  ok(pickDefinedScene(undefined, null, 23) === 23, 'pickDefinedScene skips undefined and null')
 
-  // Gentle 4-stage ramp
+  // Gentle 5-phase Apple Watch / Garmin-inspired tap ramp
   const s1 = getGentleVibrationStage(0)
-  const s2 = getGentleVibrationStage(25000)
-  const s3 = getGentleVibrationStage(50000)
-  const s4 = getGentleVibrationStage(80000)
-  ok(s1.sceneKey === 'SHORT_LIGHT' && s1.intervalMs === 4000, 'gentle stage 1 (0-20s) is SHORT_LIGHT every 4s')
-  ok(s2.sceneKey === 'SHORT_LIGHT' && s2.intervalMs === 2000, 'gentle stage 2 (20-45s) is SHORT_LIGHT every 2s')
-  ok(s3.sceneKey === 'SHORT_MIDDLE' && s3.intervalMs === 1500, 'gentle stage 3 (45-75s) is SHORT_MIDDLE every 1.5s')
-  ok(s4.sceneKey === 'NOTIFICATION' && s4.intervalMs === 1500, 'gentle stage 4 (75s+) caps at NOTIFICATION every 1.5s')
+  const s2 = getGentleVibrationStage(20000)
+  const s3 = getGentleVibrationStage(40000)
+  const s4 = getGentleVibrationStage(70000)
+  const s5 = getGentleVibrationStage(95000)
+  ok(s1.sceneKey === 'SHORT_LIGHT' && s1.taps === 2 && s1.pauseMs === 3500, 'gentle phase 1 (0-15s) is 2x SHORT_LIGHT taps with 3.5s pause')
+  ok(s2.sceneKey === 'SHORT_LIGHT' && s2.taps === 3 && s2.pauseMs === 2500, 'gentle phase 2 (15-35s) is 3x SHORT_LIGHT taps with 2.5s pause')
+  ok(s3.sceneKey === 'SHORT_LIGHT' && s3.taps === 3 && s3.pauseMs === 1500, 'gentle phase 3 (35-60s) is 3x SHORT_LIGHT taps with 1.5s pause')
+  ok(s4.sceneKey === 'SHORT_MIDDLE' && s4.taps === 3 && s4.pauseMs === 1400, 'gentle phase 4 (60-90s) is 3x SHORT_MIDDLE taps with 1.4s pause')
+  ok(s5.sceneKey === 'SHORT_STRONG' && s5.taps === 3 && s5.pauseMs === 1200, 'gentle phase 5 (90s+) is 3x SHORT_STRONG taps with 1.2s pause')
 
   ok(resolveVibrationPreset({ vibration: 'gentle' }, false) === 'gentle', 'resolveVibrationPreset keeps gentle on normal ring')
   ok(resolveVibrationPreset({ vibration: 'gentle' }, true) === 'default', 'resolveVibrationPreset escalates to default on captcha-fail')
@@ -1734,14 +1746,16 @@ console.log('\n26. Vibration presets, gentle ramp & CAPTCHA card detail/reorder'
   )
   ringPage.onDestroy()
 
-  // CAPTCHA hub: enabling 2nd challenge reveals Swap order card and swaps order
+  // CAPTCHA hub: enabling both challenges reveals Swap order card and swaps order
   resetAllMocks()
   editPage.onInit('id=0')
   editPage.build()
   byText('CAPTCHA')._opts.click_func()
   const switches = allByType('WIDGET_SLIDE_SWITCH')
   ok(switches.length === 2, 'CAPTCHA card list renders switches for both challenges')
-  switches[1]._opts.checked_change_func(switches[1], true)
+  switches[0]._opts.checked_change_func(switches[0], true)
+  const switchesAfterFirst = allByType('WIDGET_SLIDE_SWITCH')
+  switchesAfterFirst[1]._opts.checked_change_func(switchesAfterFirst[1], true)
   const swapCard = byText('Swap order')
   ok(swapCard !== undefined, 'Swap order card appears when 2 challenges are active')
   ok(editPage.state.alarm.captcha.chain[0].type === 'zombie', 'zombie starts first in chain')

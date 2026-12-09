@@ -6,6 +6,7 @@ import {
   VIBRATOR_SCENE_CALL,
   VIBRATOR_SCENE_SHORT_LIGHT,
   VIBRATOR_SCENE_SHORT_MIDDLE,
+  VIBRATOR_SCENE_SHORT_STRONG,
   VIBRATOR_SCENE_NOTIFICATION,
 } from '@zos/sensor'
 import { set as setNativeAlarm } from '@zos/alarm'
@@ -32,16 +33,17 @@ import {
   getActiveChallenges,
   resolveVibrationPreset,
   getGentleVibrationStage,
+  pickDefinedScene,
 } from '../alarm'
 
 const GENTLE_SCENES = {
-  SHORT_LIGHT: VIBRATOR_SCENE_SHORT_LIGHT || VIBRATOR_SCENE_NOTIFICATION || VIBRATOR_SCENE_TIMER,
-  SHORT_MIDDLE: VIBRATOR_SCENE_SHORT_MIDDLE || VIBRATOR_SCENE_NOTIFICATION || VIBRATOR_SCENE_TIMER,
-  NOTIFICATION: VIBRATOR_SCENE_NOTIFICATION || VIBRATOR_SCENE_SHORT_MIDDLE || VIBRATOR_SCENE_TIMER,
+  SHORT_LIGHT: pickDefinedScene(VIBRATOR_SCENE_SHORT_LIGHT, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_TIMER),
+  SHORT_MIDDLE: pickDefinedScene(VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_SHORT_LIGHT, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_TIMER),
+  SHORT_STRONG: pickDefinedScene(VIBRATOR_SCENE_SHORT_STRONG, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_TIMER),
 }
 
 function triggerVibratorScene(vibrator, scene) {
-  if (!vibrator) return
+  if (!vibrator || scene === undefined || scene === null) return
   try {
     vibrator.setMode({ mode: scene })
   } catch (e) {
@@ -314,22 +316,37 @@ Page({
 
       if (preset === 'gentle') {
         const startedAt = Date.now()
-        const runGentleStep = () => {
+        const runGentleBurst = () => {
           if (!this.state.ringing || !this.state.vibrator) {
             this.stopVibration()
             return
           }
           const stage = getGentleVibrationStage(Date.now() - startedAt)
-          const scene = GENTLE_SCENES[stage.sceneKey] || GENTLE_SCENES.SHORT_LIGHT
-          triggerVibratorScene(this.state.vibrator, scene)
-          this._vibratorStepTimer = setTimeout(runGentleStep, stage.intervalMs)
+          const scene = GENTLE_SCENES[stage.sceneKey]
+          let tapIndex = 0
+
+          const fireNextTap = () => {
+            if (!this.state.ringing || !this.state.vibrator) {
+              this.stopVibration()
+              return
+            }
+            triggerVibratorScene(this.state.vibrator, scene)
+            tapIndex += 1
+            if (tapIndex < stage.taps) {
+              this._vibratorStepTimer = setTimeout(fireNextTap, stage.tapGapMs)
+            } else {
+              this._vibratorStepTimer = setTimeout(runGentleBurst, stage.pauseMs)
+            }
+          }
+
+          fireNextTap()
         }
         logEvent('VIBRATE_START', { preset: 'gentle', scene: 'SHORT_LIGHT' })
-        runGentleStep()
+        runGentleBurst()
         return
       }
 
-      const scene = VIBRATOR_SCENE_TIMER || VIBRATOR_SCENE_CALL
+      const scene = pickDefinedScene(VIBRATOR_SCENE_TIMER, VIBRATOR_SCENE_CALL)
       triggerVibratorScene(vibrator, scene)
       logEvent('VIBRATE_START', { preset: 'default', scene: 'TIMER' })
 

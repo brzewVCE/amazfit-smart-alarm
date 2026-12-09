@@ -17,6 +17,7 @@ export {
   getVibrationPreset,
   resolveVibrationPreset,
   getGentleVibrationStage,
+  pickDefinedScene,
 } from './vibration'
 
 export {

@@ -26,6 +26,7 @@ import {
   VIBRATION_PRESETS,
   DEFAULT_VIBRATION_PRESET,
   getVibrationPreset,
+  pickDefinedScene,
   getActiveChallenges,
 } from '../alarm'
 import {
@@ -691,11 +692,11 @@ Page({
     const alarm = this.state.alarm
     if (!alarm.captcha) {
       alarm.captcha = {
-        type: 'zombie',
+        type: 'none',
         steps: 30,
         timeoutSec: 180,
         chain: [
-          { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
+          { type: 'zombie', enabled: false, target: 30, timeoutSec: 180 },
           { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
         ],
       }
@@ -765,24 +766,43 @@ Page({
       }
       const vibrator = this.state.vibrator
       if (!vibrator) return
-      const scene =
-        presetId === 'gentle'
-          ? (VIBRATOR_SCENE_SHORT_LIGHT || VIBRATOR_SCENE_DURATION)
-          : (VIBRATOR_SCENE_DURATION || VIBRATOR_SCENE_TIMER)
-      try {
-        vibrator.setMode({ mode: scene })
-      } catch (e) {
+
+      const triggerOnce = (scene) => {
+        if (scene === undefined || scene === null) return
         try {
-          vibrator.setMode(scene)
-        } catch (e2) {}
-      }
-      try {
-        vibrator.start({ mode: scene })
-      } catch (e) {
+          vibrator.setMode({ mode: scene })
+        } catch (e) {
+          try {
+            vibrator.setMode(scene)
+          } catch (e2) {}
+        }
         try {
-          vibrator.start()
-        } catch (e2) {}
+          vibrator.start({ mode: scene })
+        } catch (e) {
+          try {
+            vibrator.start()
+          } catch (e2) {}
+        }
       }
+
+      if (presetId === 'gentle') {
+        const lightScene = pickDefinedScene(VIBRATOR_SCENE_SHORT_LIGHT, VIBRATOR_SCENE_DURATION)
+        let tapsLeft = 3
+        const firePreviewTap = () => {
+          triggerOnce(lightScene)
+          tapsLeft -= 1
+          if (tapsLeft > 0) {
+            this._previewVibTimer = setTimeout(firePreviewTap, 150)
+          } else {
+            this._previewVibTimer = null
+          }
+        }
+        firePreviewTap()
+        return
+      }
+
+      const strongScene = pickDefinedScene(VIBRATOR_SCENE_DURATION, VIBRATOR_SCENE_TIMER)
+      triggerOnce(strongScene)
       this._previewVibTimer = setTimeout(() => {
         this.stopPreviewVibration()
       }, 450)
@@ -1742,13 +1762,7 @@ Page({
 
   renderSettings() {
     const alarm = this.state.alarm
-    if (!alarm.captcha) {
-      alarm.captcha = {
-        type: 'zombie',
-        steps: 30,
-        timeoutSec: 180,
-      }
-    }
+    this.ensureCaptchaConfig()
 
     const isRound = isRoundScreen()
     const deviceWidth = getDevice().width || DESIGN_WIDTH

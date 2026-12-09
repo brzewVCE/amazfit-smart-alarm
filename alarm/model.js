@@ -31,16 +31,16 @@ import {
 } from './constants'
 
 export const DEFAULT_CHALLENGE_CHAIN = [
-  { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
+  { type: 'zombie', enabled: false, target: 30, timeoutSec: 180 },
   { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
 ]
 
 export const DEFAULT_CAPTCHA_CONFIG = {
-  type: 'zombie',
+  type: 'none',
   steps: 30,
   timeoutSec: 180,
   chain: [
-    { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
+    { type: 'zombie', enabled: false, target: 30, timeoutSec: 180 },
     { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
   ],
 }
@@ -78,11 +78,11 @@ export function normalizeAlarm(alarm) {
   alarm.id = Number(alarm.id) || 0
   if (!alarm.captcha) {
     alarm.captcha = {
-      type: 'zombie',
+      type: 'none',
       steps: 30,
       timeoutSec: 180,
       chain: [
-        { type: 'zombie', enabled: true, target: 30, timeoutSec: 180 },
+        { type: 'zombie', enabled: false, target: 30, timeoutSec: 180 },
         { type: 'jumping', enabled: false, target: 20, timeoutSec: 120 },
       ],
     }
